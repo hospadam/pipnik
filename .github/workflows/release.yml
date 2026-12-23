@@ -1,0 +1,39 @@
+# Makes a release out of a tag such as v1.2.3. `pipnik flash` gets the firmware from there, so the
+# name of the file has to stay as it is (host/flasher.py).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' host/version.py)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "The tag is $GITHUB_REF_NAME, but this is version $version."
+            exit 1
+          fi
+          # What CHANGELOG.md says about this version.
+          awk -v heading="## $version" '/^## /{ this = $0 == heading; next } this' CHANGELOG.md >notes.md
+          mv firmware.factory.bin "pipnik-$version.bin"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Pipnik $version" --notes-file notes.md \
+            "pipnik-$version.bin" docs/licences.txt

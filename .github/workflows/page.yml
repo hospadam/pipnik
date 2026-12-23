@@ -1,0 +1,47 @@
+# Builds the web page in which the firmware runs, flies it once, and puts it on GitHub Pages.
+name: Web page
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and fly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Get PlatformIO, and the compiler that web/build.py asks for
+        run: pip install platformio "$(sed -n 's/^ZIG = "\(.*\)"$/\1/p' web/build.py)"
+      - run: web/build.py
+      - run: node --test web/test.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/out
+
+  publish:
+    name: Publish
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency:
+      group: pages
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: pages

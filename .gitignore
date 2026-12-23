@@ -1,0 +1,11 @@
+.venv/
+.pio/
+__pycache__/
+*.pyc
+.DS_Store
+# What was on a board before, as the manual says how to save.
+*.bin
+case/build/
+# Fusion fills these up with leftovers of its memory, even of your sign-in.
+*.f3d
+web/out/

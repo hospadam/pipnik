@@ -1,0 +1,181 @@
+/* The colours are those of the firmware: its evening sky, its hills and its cockpit. */
+
+@font-face { font-family: B612; src: url(b612.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: B612; src: url(b612-bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "B612 Mono"; src: url(b612-mono.woff2) format("woff2"); font-display: swap; }
+
+:root {
+  --hull: #f5f2ec;
+  --mist: #d6d5f0;
+  --hills: #241c48;
+  --panel: #080b1c;
+  --edge: #767db2;
+  --fin: #cc2b2a;
+  --side: max(clamp(1.25rem, 5vw, 5rem), 50vw - 41rem);
+  --words: 27rem;
+  --between: clamp(2rem, 6vw, 6rem);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  background: var(--hills);
+  color: var(--mist);
+  font: 17px/1.55 B612, "Helvetica Neue", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3 { color: var(--hull); line-height: 1.2; }
+p { text-wrap: pretty; }
+a { color: var(--hull); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--hull); outline-offset: 3px; }
+
+/* ------------------------------------------------------------------ the flight */
+
+.flight {
+  --tall: min(680px, 100svh - 170px, (100vw - 2 * var(--side) - var(--words) - var(--between)) / 1.1);  /* the rocket */
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  grid-template: "what stage" auto "controls stage" 1fr / var(--words) auto;
+  justify-content: space-between;
+  align-content: center;
+  gap: 1.6rem var(--between);
+  min-height: max(100svh, 700px);
+  padding: 2.5rem var(--side);
+}
+.flight :is(p, h2, nav a) { text-shadow: 0 0 .25em rgb(14 14 52 / .6), 0 0 .9em rgb(14 14 52 / .8); }  /* for when a cloud goes by behind them */
+
+.what { grid-area: what; align-self: end; }
+.what h1 { font-size: clamp(3.6rem, 8.2vw, 7.4rem); line-height: .95; letter-spacing: -.025em; margin-left: -.05em; }
+.what p { margin-top: 1.1rem; font-size: 1.24rem; line-height: 1.45; color: var(--hull); }
+
+nav { position: absolute; z-index: 1; top: 1.5rem; right: var(--side); display: flex; gap: 1.6rem; }
+
+.controls { grid-area: controls; display: grid; gap: 1.2rem; align-content: start; }
+.controls h2 { font-size: 1rem; margin-bottom: .55rem; }
+.controls #how { margin-top: .55rem; }
+.controls p { font-size: .96rem; }
+
+button {
+  font: inherit;
+  color: var(--hull);
+  background: rgb(8 11 28 / .72);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: .5rem .85rem;
+  margin: 0 .3rem .45rem 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+button:hover { background: #262b54; }
+button:active { translate: 0 1px; }
+button[aria-disabled=true] { color: #9a9cc4; border-color: #4b5084; cursor: default; background: rgb(8 11 28 / .45); }
+
+.fins { background: var(--fin); border-color: transparent; border-radius: 6px 6px 16px 16px; padding: .75rem 1.4rem; font-weight: 700; margin-bottom: 0; }
+.fins:hover { background: #da3634; }
+.fins.wanted { box-shadow: 0 0 0 3px #2f7bff, 0 0 28px 4px #2f7bff; }
+.pause { margin: 0; padding: .1rem 0; background: none; border: 0; border-radius: 2px; text-decoration: underline; text-underline-offset: .2em; }
+.pause:hover { background: none; }
+
+.stage {
+  --light: #000;  /* what the firmware does with it, see page.js */
+  --strength: 0;
+  --level: 0;
+  grid-area: stage;
+  position: relative;
+  display: grid;
+  grid-template: "rocket closeup" auto "caption caption" minmax(3.2em, auto) / auto auto;
+  align-content: center;
+  align-items: center;
+  justify-items: center;
+  gap: 1.2rem clamp(1.2rem, 4vw, 4rem);
+}
+.rocket { grid-area: rocket; position: relative; height: var(--tall); aspect-ratio: 760 / 1340; }
+.rocket canvas { position: relative; display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.pool, .halo { position: absolute; pointer-events: none; }  /* the halo reaches the buttons */
+.halo {
+  inset: 52% -55% -30%;
+  background: radial-gradient(closest-side, var(--light), transparent);
+  opacity: calc(var(--strength) * .5);
+}
+.pool {
+  inset: 90% -14% -5%;
+  background: radial-gradient(closest-side, rgb(8 4 26 / .9) 45%, transparent);
+  opacity: calc(1 - var(--height, 0) * 4);
+}
+.closeup {
+  grid-area: closeup;
+  position: relative;
+  height: calc(var(--tall) * .82);
+  aspect-ratio: 172 / 320;
+  border-radius: 8.1% / 4.4%;
+  background: #05060f;
+  filter: brightness(var(--level));
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 24px 70px rgb(4 4 24 / .55);
+}
+.beam { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: var(--level); }
+.rocket, .closeup { transition: opacity .4s; }
+.flight:not(.ready) :is(.rocket, .closeup, .beam) { opacity: 0; }  /* until all of it has been loaded */
+.caption { grid-area: caption; position: relative; max-width: 46ch; text-align: center; color: var(--hull); text-wrap: balance; align-self: start; }
+
+/* What is outside. --height goes from 0 on the pad to 1 in space. */
+.sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#0b1440, #3a2f7c 34%, #9a5c9e 68%, #e88a72); }
+.sky::before { content: ""; position: absolute; inset: 0; background: linear-gradient(75deg, rgb(14 14 52 / .82), transparent 62%); }  /* the sun has set on the right */
+.space { position: absolute; inset: 0; background: linear-gradient(#080a28, #1c1456 34%, #3b1c74 68%, #51246e); opacity: var(--height, 0); }
+.stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+.planet { position: absolute; left: calc(var(--side) + var(--words) + 10.5rem); top: 3%; height: min(42vh, 340px); translate: -50% calc(var(--off, -1) * 160%); }
+.ground { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ground, 130px) + 112px); background: linear-gradient(transparent 109px, var(--hills) 109px); translate: 0 calc(var(--height, 0) * 120%); }
+.ground svg { display: block; width: 100%; height: 110px; fill: var(--hills); }
+
+/* ------------------------------------------------------------------ one for your desk */
+
+.build {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr;
+  gap: 1.5rem clamp(2rem, 5vw, 4.5rem);
+  padding: 4.5rem var(--side) 3.5rem;
+  position: relative;
+}
+.build::before { content: ""; position: absolute; inset: 0 0 auto; height: 14rem; background: linear-gradient(#51246e, transparent); opacity: calc(var(--height, 0) * 5 - 4); }  /* once the hills are gone */
+.build > * { position: relative; }
+.build h2, .more { grid-column: 1 / -1; }
+.build h2 { font-size: 2.1rem; letter-spacing: -.02em; }
+.build h3 { font-size: 1.15rem; margin-bottom: .5rem; }
+.build p + pre, .build pre + p { margin-top: .8rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: .8rem 1rem; color: var(--hull); font: .86rem/1.6 "B612 Mono", Menlo, monospace; }
+.more { font-size: 1.15rem; margin-top: 1rem; }
+
+footer { padding: 0 var(--side) 3rem; font-size: .9rem; color: #b4b2da; }
+footer p { max-width: 75ch; }
+
+/* ------------------------------------------------------------------ on a phone */
+
+@media (max-width: 960px) {
+  .flight {
+    --tall: max(14rem, min((100vw - 3.4rem) / 1.12, 34rem, 100svh - 5rem));
+    grid-template: "nav" auto "what" auto "stage" auto "controls" auto / minmax(0, 1fr);
+    justify-content: stretch;
+    padding-block: 1rem 2.5rem;
+  }
+  nav { grid-area: nav; position: static; font-size: .96rem; }
+  .what h1 { font-size: clamp(3.4rem, 17vw, 6rem); }
+  .what p { font-size: 1.1rem; }
+  .stage { grid-template-rows: auto minmax(4.8em, auto); gap: 1rem .9rem; justify-content: center; }
+  .planet { left: 80%; top: 44px; height: 104px; }
+}
+
+@media (max-width: 860px) {
+  .build { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ground { translate: none; opacity: calc(1 - var(--height, 0)); }
+  .planet { opacity: var(--height, 0); }
+  .build::before { opacity: var(--height, 0); }
+  .space, .ground, .planet, .build::before { transition: opacity .6s; }
+}

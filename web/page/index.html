@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipnik, a little spaceship for your desk</title>
+<meta name="description" content="A USB display for people who work with Claude Code and Codex: how much is left of your plans, what your agents are up to, and when one of them needs you. Fly it in your browser.">
+<meta name="theme-color" content="#0b1440">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pipnik, a little spaceship for your desk">
+<meta property="og:description" content="It shows how much is left of your Claude and ChatGPT plans, what your agents are up to, and when one of them needs you. Fly it in your browser.">
+<meta property="og:url" content="https://hospadam.github.io/pipnik/">
+<meta property="og:image" content="https://hospadam.github.io/pipnik/card.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="A toy rocket flies past the Moon on a glowing cloud. The display in its side, shown larger next to it, says that three agents are running.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://hospadam.github.io/pipnik/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="b612.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="b612-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<main>
+
+<section class="flight">
+  <div class="sky" aria-hidden="true">
+    <div class="space"></div>
+    <canvas class="stars"></canvas>
+    <canvas class="planet"></canvas>
+    <div class="ground">
+      <svg viewBox="0 0 172 40" preserveAspectRatio="none"><path d="M0 40V11.0L4 8.3 8 6.5 12 6.0 16 7.0 20 9.1 24 12.0 28 14.8 32 17.1 36 18.4 40 18.7 44 18.1 48 17.1 52 16.4 56 16.4 60 17.4 64 19.2 68 21.5 72 23.7 76 25.1 80 25.3 84 24.0 88 21.6 92 18.4 96 15.2 100 12.5 104 10.9 108 10.5 112 11.1 116 12.3 120 13.5 124 14.1 128 13.9 132 12.8 136 11.1 140 9.5 144 8.4 148 8.5 152 9.8 156 12.4 160 15.7 164 19.1 168 21.8 172 23.5V40Z"/></svg>
+    </div>
+  </div>
+
+  <nav>
+    <a href="#one">One for your desk</a>
+    <a href="https://github.com/hospadam/pipnik">GitHub</a>
+  </nav>
+
+  <header class="what">
+    <h1>Pipnik</h1>
+    <p>A little spaceship for your desk. It shows how much is left of your Claude and ChatGPT plans, what your agents are up to, and when one of them needs you.</p>
+  </header>
+
+  <div class="stage">
+    <div class="rocket">
+      <div class="pool" aria-hidden="true"></div>
+      <div class="halo" aria-hidden="true"></div>
+      <canvas role="img" aria-label="A toy rocket with a red nose and red fins. It has a display in its side and stands on a cloud that lights up."></canvas>
+    </div>
+    <svg class="beam" aria-hidden="true"><defs><linearGradient id="fade"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient></defs><polygon fill="url(#fade)"/></svg>
+    <canvas class="closeup" role="img" aria-label="Its display, enlarged"></canvas>
+    <p class="caption" role="status"></p>
+  </div>
+
+  <div class="controls">
+    <div role="group" aria-labelledby="ship">
+      <h2 id="ship">On the rocket</h2>
+      <button class="fins" aria-describedby="how">Squeeze the fins</button>
+      <p id="how">Once for the next page, twice for less light. Hold to turn the picture.</p>
+    </div>
+    <div role="group" aria-labelledby="mac">
+      <h2 id="mac">On the Mac</h2>
+      <button data-do="begin">An agent starts</button>
+      <button data-do="ask">One needs you</button>
+      <button data-do="finish">One finishes</button>
+      <button data-do="travel">10 minutes pass</button>
+      <button data-do="celebrate">A party</button>
+    </div>
+    <p>This is the real firmware, running in your browser. The Mac it is plugged into is made up, and yours to play with. <button class="pause">Pause</button></p>
+  </div>
+  <noscript><p class="caption">To fly it here takes JavaScript. The repository has a film of it.</p></noscript>
+</section>
+
+<section class="build">
+  <h2 id="one">One for your desk</h2>
+  <div>
+    <h3>The board</h3>
+    <p>A <a href="https://www.waveshare.com/esp32-c6-lcd-1.47.htm">Waveshare ESP32-C6-LCD-1.47</a>, about $12, with the display, the light and the button on it. Nothing to solder. It stays off the Wi-Fi.</p>
+  </div>
+  <div>
+    <h3>The program</h3>
+    <p>Plug in the board, and on a Mac with Claude Code or the Codex CLI:</p>
+    <pre><code>git clone https://github.com/hospadam/pipnik
+cd pipnik
+./install.sh</code></pre>
+    <p>It has no use for passwords, keys or tokens. What it finds out goes over the cable to the display, and to nobody else.</p>
+  </div>
+  <div>
+    <h3>The rocket</h3>
+    <p><a href="https://github.com/hospadam/pipnik/tree/main/case">Ten printed parts</a> that hook, slide and twist into each other, without glue or screws. Nobody has printed this version yet, so there are two small tests to print first. The display works without it, too.</p>
+  </div>
+  <p class="more"><a href="https://github.com/hospadam/pipnik">Everything is on GitHub</a>, open source under the MIT licence.</p>
+</section>
+
+</main>
+<footer>
+  <p>A hobby project, not made, endorsed or supported by Anthropic, OpenAI or Waveshare. This page has no trackers, and loads nothing from anywhere else. <a href="licences.txt">Licences</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,53 @@
+name: I have printed the rocket
+description: How it went, whether it fits or not
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you! The rocket was published before anybody had printed this version of it, so you may be one
+        of the first. If you only tried the small tests, that helps as well.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer and nozzle
+      placeholder: Bambu Lab P1S, 0.4 mm
+  - type: input
+    id: filament
+    attributes:
+      label: Filament
+      placeholder: PLA of which make, and which white for the cloud
+  - type: dropdown
+    id: clip
+    attributes:
+      label: Which clip holds the board well?
+      options:
+        - The one with two holes
+        - The one with one hole
+        - The one with three holes
+        - None of them
+        - I have not tried
+  - type: dropdown
+    id: trouble
+    attributes:
+      label: What is too tight, too loose, or does not work?
+      multiple: true
+      options:
+        - Nothing, everything fits
+        - The board in its frame
+        - The frame in its tracks
+        - The fins
+        - The button that the left fin presses
+        - The nose
+        - The cloud
+        - The cable
+        - The tray for the coins
+        - The light in the cloud
+  - type: textarea
+    id: how
+    attributes:
+      label: How did it go?
+      description: >-
+        Measurements of what is too tight or too loose are worth the most, for example how wide something is and
+        how wide the gap is that it goes into. After that come photos.
+    validations:
+      required: true

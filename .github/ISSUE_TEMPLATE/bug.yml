@@ -1,0 +1,25 @@
+name: Something is wrong
+description: The display, the program or setting it up does not do what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen instead?
+      description: If it is about something on the display, a photo of it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: What does `pipnik doctor` say?
+      description: There are no names of people or projects in it. If you do not get that far, paste what you see instead.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The end of the log
+      description: "`tail -20 ~/Library/Logs/pipnik.log` prints it. Please look it over first: the name of a project can be in there."
+      render: text

@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # by the one that makes a release
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get PlatformIO
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install platformio
+      - run: scripts/test.sh
+
+  firmware:
+    name: Firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck install.sh scripts/test.sh
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install platformio
+      - run: pio run -d firmware -e c6-lcd-147
+      - name: Check what was built
+        run: python3 tests/test_flasher.py Built
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: firmware/.pio/build/c6-lcd-147/firmware.factory.bin
+          if-no-files-found: error
