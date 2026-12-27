@@ -54,10 +54,10 @@ def loft(w, h, r, x, y, levels):
     )
 
 
-def shell(a, b):
+def shell(*, front):
     layers = (
         [(0, 0.05, 3.6), (2, 2.05, 1.6), (4, 4.05, 0.45), (6, 12.3, 0), (12.9, 13, 0.7)]
-        if a == 0
+        if front
         else [
             (13, 13.1, 0.7),
             (13.7, 25, 0),
@@ -69,25 +69,24 @@ def shell(a, b):
     return loft(78, 140, 17, 0, -11, layers)
 
 
-face = shell(0, 13) - loft(72, 134, 14, 0, -11, [(1.6, 1.65, 2.6), (5, 15, 0)]) - window
+face = shell(front=True) - loft(72, 134, 14, 0, -11, [(1.6, 1.65, 2.6), (5, 15, 0)]) - window
+mounts = [(x, y) for x in (-23.95, 23.95) for y in (-47.25, 47.25)]
 # Outer ledge of the lens seats against the face, with 4.2 mm to front of PCB.
-for x in (-23.95, 23.95):
-    for y in (-47.25, 47.25):
-        face += pin(x, y, 3.05, 1.4, 5.8)
-        face += pin(x, y, 1.28, 5.6, 10.6)
-        face += M.cylinder(0.6, 1.28, 0.78, quality=48).translate((x, y, 10.6))
+for x, y in mounts:
+    face += pin(x, y, 3.05, 1.4, 5.8)
+    face += pin(x, y, 1.28, 5.6, 10.6)
+    face += M.cylinder(0.6, 1.28, 0.78, quality=48).translate((x, y, 10.6))
 # Slim back, service holes only. USB exits through the bottom..
-back = shell(13, 32) - loft(72, 134, 14, 0, -11, [(12, 26, 0), (29.55, 29.6, 3)])
+back = shell(front=False) - loft(72, 134, 14, 0, -11, [(12, 26, 0), (29.55, 29.6, 3)])
 for x in (-13.7, 13.7):
     back -= pin(x, -47.49, 3, 28, 34)
 for x in range(-20, 21, 5):
     back -= rounded(2.6, 10, 1.25, 28, 34, x, 46)
 
 # Stand-offs stop just behind the PCB. Pins face into clearance bores.
-for x in (-23.95, 23.95):
-    for y in (-47.25, 47.25):
-        back += pin(x, y, 2.85, 7.75, 30)
-        back -= pin(x, y, 1.65, 7, 13)
+for x, y in mounts:
+    back += pin(x, y, 2.85, 7.75, 30)
+    back -= pin(x, y, 1.65, 7, 13)
 # Open slot from the USB socket to the bottom edge, across both halves.
 slot = box(23, 38, 3.2, 20, 0, -72)
 face -= slot
@@ -101,7 +100,6 @@ for i in range(6):
     )
 
 
-# Round ventilation ports.
 for j in range(5):
     for i in range(12 - (j % 2)):
         x = -8 + i * 2.95 + (j % 2) * 1.475
@@ -206,9 +204,8 @@ plug = box(18, 32, 4.2, 16, 0, -66.75) + pin(0, 0, 3, 0, 14).rotate(
     (90, 0, 0)
 ).translate((0, -82.75, 10))
 board = box(54.5, 101.5, 5.8, 7.4) + box(54.5, 83, 1.6, 5.8)
-for x in (-23.95, 23.95):
-    for y in (-47.25, 47.25):
-        board -= pin(x, y, 1.65, 5, 8)
+for x, y in mounts:
+    board -= pin(x, y, 1.65, 5, 8)
 
 
 def clear(a, b):

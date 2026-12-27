@@ -1,4 +1,4 @@
-"""Blender 5. Supply a portrait 320x480 Pipnik screenshot after --."""
+"""Blender 5. Run with -- solo screenshot.png (320x480) or use rear or underside."""
 
 import bpy as b
 from pathlib import Path
@@ -32,24 +32,12 @@ def mat(name, color):
 
 
 cream = mat("Biscuit", (0.88, 0.73, 0.52))
-coal = mat("Ink", (0.055, 0.063, 0.074))
-key = mat("Tangerine", (0.99, 0.135, 0.016))
 T = Matrix.Translation
 R = Matrix.Rotation
 # Right-handed placement using local -z for depth.
 variant = sys.argv[-2]
-tilt = {"upright": 0, "reclined": 30}.get(variant, 14)
 pose = T((0, -30, 44)) @ R(radians(76), 4, "X") @ T((0, 81, 0))
-axle = R(radians(90), 4, "Z") @ R(radians(90), 4, "X")
-metal = mat("Steel", (0.32, 0.31, 0.28))
 blue = mat("Midnight", (0.029, 0.053, 0.076))
-if variant == "pool":
-    cream = mat("Pool", (0.18, 0.58, 0.55))
-    key = mat("Lemon", (0.99, 0.56, 0.025))
-if variant == "night":
-    cream = mat("Indigo", (0.068, 0.102, 0.225))
-    key = mat("Lime", (0.68, 0.94, 0.07))
-    blue = mat("Ivory", (0.88, 0.79, 0.61))
 
 
 def part(name, m, matrix, flip=None):
@@ -144,11 +132,7 @@ views = {
     "profile": (460, -100, 224),
     "front": (0, -470, 204),
 }
-b.ops.object.camera_add(
-    location=views.get(
-        "profile" if variant in ("upright", "reclined") else variant, (245, -435, 240)
-    )
-)
+b.ops.object.camera_add(location=views.get(variant, (245, -435, 240)))
 sc.camera = b.context.object
 sc.camera.data.lens = 76
 sc.camera.data.clip_end = 20000
