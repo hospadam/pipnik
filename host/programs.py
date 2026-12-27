@@ -59,20 +59,32 @@ found = {}  # name -> path
 searched = {}  # name -> when that came to nothing
 
 
-def installed_with():
-    """The variables that counted when Pipnik was installed."""
+def installed_environment():
+    """None means there is no readable installation to infer the display mode from."""
     try:
         with open(PLIST, "rb") as f:
-            then = plistlib.load(f)["EnvironmentVariables"]
-        return {name: then[name] for name in VARIABLES if then.get(name)}
-    except Exception:
-        return {}  # it is not installed
+            env = plistlib.load(f)["EnvironmentVariables"]
+        return env if isinstance(env, dict) else None
+    except (OSError, ValueError, KeyError, TypeError, plistlib.InvalidFileException):
+        return None
+
+
+def mac_only():
+    return (installed_environment() or {}).get("PIPNIK_MAC_ONLY") == "1"
+
+
+def installed_with():
+    then = installed_environment() or {}
+    return {name: then[name] for name in VARIABLES if then.get(name)}
 
 
 def recall():
-    """Sets them, unless they are set to something else now, if only to nothing."""
-    for name, value in installed_with().items():
-        os.environ.setdefault(name, value)
+    """Restore custom paths without overwriting explicit shell choices."""
+    env = installed_environment()
+    for name in VARIABLES:
+        if env and env.get(name):
+            os.environ.setdefault(name, env[name])
+    return env
 
 
 def newest_first(paths):

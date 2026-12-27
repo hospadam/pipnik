@@ -152,9 +152,9 @@ struct Orbit: View {
                 let x = Double((i * 137) % 359), y = Double((i * i * 31) % 137)
                 let r = i % 6 == 0 ? 2.2 : 1.25
                 ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
-                         with: .color(.white.opacity(x > 118 && x < 300 ? 0.19 : 0.5)))
+                         with: .color(.white.opacity(x > 118 && x < w - 64 ? 0.19 : 0.5)))
             }
-            for (x,y) in [(16.0,44.0),(103,23),(114,87),(294,15),(341,75)] {
+            for (x,y) in [(16.0,44.0),(103,23),(114,87),(294,15),(w - 23,75)] {
                 var star = Path()
                 star.move(to: CGPoint(x:x, y:y-4))
                 for (dx,dy) in [(1.0,-1.0),(3.5,0),(1,1),(0,4),(-1,1),(-3.5,0),(-1,-1)] {

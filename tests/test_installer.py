@@ -67,6 +67,13 @@ class StatusLine(unittest.TestCase):
 
 
 class Installing(Mac):
+    def test_repair_and_diagnostics_preserve_mac_only_mode(self):
+        path = self.path("Library/LaunchAgents/local.pipnik.feeder.plist")
+        self.write(path, plistlib.dumps({"EnvironmentVariables": {"PIPNIK_MAC_ONLY": "1"}}).decode())
+        self.assertIn("Keeping Mac-only", self.pipnik("install"))
+        self.assertIn("Mac-only mode is on", self.pipnik("doctor", status=1))
+        self.assertNotIn("The display itself", self.pipnik("set"))
+
     def test_there_and_back(self):
         before = '{\n    "model": "opus",\n    "statusLine": {"type": "command", "command": "~/bin/line.sh"}\n}'
         self.write(self.settings, before)

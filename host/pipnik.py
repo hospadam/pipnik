@@ -85,6 +85,8 @@ def list_settings(port=None):
     row = "%-11s %-9s %s"
     for name, (choices, about) in CHOICES.items():
         print(row % (name, shown(saved[name]), about + (": " + ", ".join(choices) if choices else "")))
+    if not port and programs.mac_only():
+        return
     try:
         with meter(port) as m:
             state = m.info
@@ -281,6 +283,9 @@ def install(args):
     print("Pipnik %s" % VERSION)
     installer.copy_program()
     print("\nThe program is in %s" % installer.tilde(installer.SHARE))
+    if programs.mac_only() and not (args.port or args.board or args.build):
+        print("Keeping Mac-only mode")
+        return 0 if installer.install(sure, mac_only=True) else 1
     # The board first: the feeder only keeps an eye on boards that have been a meter before.
     runs_pipnik = False
     try:

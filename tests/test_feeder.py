@@ -135,6 +135,28 @@ class Accounts(Case):
 
 
 class Menu(Case):
+    def test_mac_only_updates_without_opening_usb(self):
+        msg = self.message()
+        with mock.patch.dict(os.environ, PIPNIK_MAC_ONLY="1"), mock.patch.object(F, "Finder") as finder, \
+                mock.patch.object(F, "Lender") as lender, mock.patch.object(F, "Feeder") as feeder, \
+                mock.patch.object(F, "log"), mock.patch.object(F, "trim_log"), \
+                mock.patch.object(F.select, "select", side_effect=StopIteration), \
+                mock.patch.object(F, "write_json") as write:
+            self.feeder.menu = F.Menu()
+            feeder.return_value = self.feeder
+            self.change(self.feeder.agents, start=lambda: None)
+            self.change(self.feeder, message=lambda now: msg)
+            lender.return_value.lent.return_value = False
+            lender.return_value.watch.return_value = []
+            with self.assertRaises(StopIteration):
+                F.run_forever()
+            finder.assert_not_called()
+            snapshot = write.call_args.args[1]
+            self.assertTrue(snapshot["macOnly"])
+            self.assertIsNone(snapshot["board"])
+            self.assertTrue(snapshot["providers"])
+
+
     @unittest.skipUnless(sys.platform == "darwin", "macOS menu app")
     def test_swift_reads_usage_remaining_and_rejects_old_data(self):
         msg = self.message()

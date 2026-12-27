@@ -209,7 +209,10 @@ def run(port=None):
     if not any(found):
         report.bad("there is neither Claude Code nor Codex on this Mac", "The display shows what they are up to, so it needs one")
     check_program(report)
-    check_meter(report, port)
+    if port or not programs.mac_only():
+        check_meter(report, port)
+    else:
+        report.note("Mac-only mode is on")
     print("\n%s" % ("Everything is fine." if not report.problems else
                     "%d thing%s to look at." % (report.problems, "" if report.problems == 1 else "s")))
     return report.problems

@@ -1,10 +1,20 @@
 # Pipnik Setup
 
-For a display with Pipnik firmware already installed, open **Pipnik Setup.dmg**, double-click
-**Pipnik Setup**, connect one display with a USB data cable and click **Install & Connect**.
-The app checks for Pipnik firmware before installing the helper. It never flashes the board.
-Run it again to update, pair a second display separately or uninstall. The Claude Code status
-line option is opt-in and preserves an existing command.
+Open **Pipnik Setup.dmg**, double-click **Pipnik Setup** and choose a mode.
+
+- **Mac only** installs the menu app and helper without a board. The helper skips USB
+  discovery. You can still see usage, activity, alerts and Pip’s progress.
+- **Mac + display** pairs one display running Pipnik over a USB data cable. Setup checks the
+  firmware before installation and never flashes a board.
+
+Click **Continue**. Pip checks for Claude Code and Codex on your Mac. “Found” means the
+tool is installed. Sign in to that tool and run a prompt to start tracking. You can finish
+setup even if neither tool is installed. Adding Claude Code status line updates is optional
+and preserves an existing command.
+
+Choose **Install on Mac** or **Install & Connect**. Run Setup again to update, uninstall
+or switch modes. To add a display later, select **Mac + display** and **Update & Connect**.
+Your settings, badges and history stay with you.
 
 Setup installs a private Python runtime and the helper under `~/.local/share/pipnik`, a
 command under `~/.local/bin` and the login item `~/Library/LaunchAgents/local.pipnik.feeder.plist`.
@@ -12,7 +22,7 @@ Eject the disk image after setup. Uninstall keeps settings and progress.
 
 ## Pip in the menu bar
 
-Setup opens the app after pairing. Reopen it from your home folder’s Applications folder
+Setup opens the app after installation. Reopen it from your home folder’s Applications folder
 (`~/Applications/Pipnik.app`). **Settings → Open menu app at login** is optional. Quitting
 the menu app leaves the USB helper running.
 
@@ -41,7 +51,7 @@ python3 -B tests/test_setup.py
 ```
 
 Open `mac/out/Pipnik Setup.dmg` and follow the steps above. If you installed the helper
-from Terminal, choose **Update & Connect** to add the menu app to your existing setup.
+from Terminal, choose **Update on Mac** or **Update & Connect** to add the menu app.
 
 The build uses uv's standalone CPython 3.13.18 and targets macOS 13 or newer.
 The bundle test uses a temporary home, a simulated display and a stand-in for launchctl.
