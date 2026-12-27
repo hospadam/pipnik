@@ -22,7 +22,8 @@ rocket, flown by a robot cat called Pip.
 - **Pip keeps you company.** It gains levels, hats and badges as your agents finish their work, tells you
   what got done while you were away, and has a game and a crystal ball for while you wait.
 
-Choose a small display for the printed rocket or a larger touchscreen for your desk.
+Use either display on its own or print a [rocket](case/README.md) for the small board or a
+[Solo desk stand](case/terminal/solo/README.md) for the larger touchscreen.
 Both use USB for power and data. No soldering, Wi-Fi or separate Pipnik account needed.
 
 <br clear="right">
@@ -33,8 +34,8 @@ Both use USB for power and data. No soldering, Wi-Fi or separate Pipnik account 
 
 | Board | Screen | Controls | Case |
 |---|---|---|---|
-| [Waveshare ESP32-C6-LCD-1.47](https://www.waveshare.com/esp32-c6-lcd-1.47.htm) | 172 × 320 | BOOT button | Fits the printed rocket without pin headers |
-| [Hosyond ESP32-S3 ES3C35P](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display) | 320 × 480 | Capacitive touch | Standalone |
+| [Waveshare ESP32-C6-LCD-1.47](https://www.waveshare.com/esp32-c6-lcd-1.47.htm) | 172 × 320 | BOOT button | [Rocket](case/README.md) (board without pin headers) |
+| [Hosyond ESP32-S3 ES3C35P](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display) | 320 × 480 | Capacitive touch | [Solo](case/terminal/solo/README.md) |
 
 Choose the standard Waveshare. Its *Touch* variant has different hardware. For the Hosyond,
 check for the ES3C35P board and ST77922 controller. [See the larger cockpit and Today page](docs/hosyond.png).
@@ -145,7 +146,28 @@ statistics to anyone, and only goes online itself when you set it up or update i
 gets from this repository, and for the program that writes it to the board, which it gets from its maker.
 [How it works](docs/how-it-works.md) names every file that is read or written.
 
-## The rocket
+## Print a case
+
+Both cases are optional prototypes. The pictures are renders. Print the fit tests before the full case.
+
+### Solo for the Hosyond 3.5-inch touchscreen
+
+<img align="right" width="220" src="case/terminal/solo/solo.png" alt="Cream Solo touchscreen enclosure held upright in a dark blue desk dock">
+
+Solo uses three printed pieces. The front and back slide into a dock that holds the screen
+at a 14° tilt without screws or glue. A straight USB-C cable runs down through the shell
+and [under the stand](case/terminal/solo/underside.png) to exit at the back.
+
+- [Download the Bambu Studio P1S project](case/terminal/solo/Pipnik-Solo-P1S.3mf?raw=true)
+- [Get the individual STL files](case/terminal/solo/print/)
+- [Read the fit checks and assembly guide](case/terminal/solo/README.md)
+
+Start with plate 1 for a 30-minute fit check. The shell and dock together take about
+6 hours 22 minutes and 185 g of PLA on the included P1S profile. One spool works for all three plates.
+
+<br clear="right">
+
+### The rocket
 
 [The case](case/README.md) has ten printed parts that hook, slide and twist into each other, without glue,
 screws or supports. The light of the board shines into the cloud, and squeezing the fins presses the button.
