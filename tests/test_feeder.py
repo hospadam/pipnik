@@ -173,8 +173,16 @@ class Menu(Case):
             msg["t"] += F.SEND_INTERVAL
             publish("s3-lcd-320x480")
             self.assertEqual(write.call_count, 3)
-            write.side_effect = OSError()
-            publish()
+            with mock.patch.object(F, "log") as log:
+                write.side_effect = OSError()
+                publish()
+                publish()
+                log.assert_called_once()
+                write.side_effect = None
+                publish()
+                write.side_effect = OSError()
+                publish("s3-lcd-320x480")
+                self.assertEqual(log.call_count, 2)
 
 
 class Messages(Case):

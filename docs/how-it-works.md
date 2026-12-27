@@ -85,6 +85,8 @@ percentages go to the display over the cable, and to nobody else.
 |---|---|
 | `~/.local/share/pipnik/` | The program, and esptool if you have none |
 | `~/.local/bin/pipnik` | The command |
+| `~/Applications/Pipnik.app` | The optional menu bar app installed by Pipnik Setup |
+| `~/.local/state/pipnik/menu.json` | Local usage, activity counts, preferences, display model and the name of the app waiting for input. Removed on uninstall. |
 | `~/.local/state/pipnik/` | `settings.json`; the latest limits in `claude.json`, and what each of the last 40 sessions said of them; Pip's memory in `history.json`: counts, durations, and the ids of the agents that are running or have finished; `pace.json`; in `devices.json` the serial number of your display; and `feeder.sock`, through which commands ask the feeder for the cable |
 | `~/Library/LaunchAgents/local.pipnik.feeder.plist` | What starts the feeder at login |
 | `~/Library/Logs/pipnik.log` | Its log, emptied when it gets longer than a megabyte |

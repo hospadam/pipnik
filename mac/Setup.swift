@@ -101,7 +101,6 @@ private struct SetupView: View {
             do {
                 let (ok, message) = try await Setup.run(args)
                 guard ok else { error = message; return }
-                result = message
                 let menu = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Applications/Pipnik.app")
                 for app in NSRunningApplication.runningApplications(withBundleIdentifier: "local.pipnik.menu")
                     where app.bundleURL?.path == menu.path {
@@ -111,6 +110,7 @@ private struct SetupView: View {
                 if args.first == "install" {
                     try await NSWorkspace.shared.openApplication(at: menu, configuration: .init())
                 }
+                result = message
             } catch {
                 self.error = error.localizedDescription
             }

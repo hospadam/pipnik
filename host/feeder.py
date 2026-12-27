@@ -91,6 +91,7 @@ class Feeder:
         self.next_idle_check = 0.0
         self.orders = []  # commands to send to the meter
         self.app = (None, "")  # id of the agent waiting for input, and the app it is in
+        self.menu = Menu()
         self.ear = Ear()
 
     def look_for_user(self, now):
@@ -185,6 +186,10 @@ class Feeder:
             play(sound)
         return msg
 
+    def publish_menu(self, msg, port):
+        board = port.info.get("board", "unknown") if port else None
+        self.menu.publish(msg, board, self.settings.get(), len(self.agents.history.badges), self.app[1])
+
     def handle(self, line, port):
         """Acts on a line from the meter: something that its button did, or a badge it has shown."""
         debug("device: %s" % line)
@@ -225,6 +230,7 @@ class Menu:
     def __init__(self):
         self.previous = None
         self.updated = 0
+        self.failed = False
 
     def publish(self, msg, board, settings, badges, app):
         providers = []
@@ -242,14 +248,20 @@ class Menu:
             return
         try:
             write_json(os.path.join(STATE_DIR, "menu.json"), dict(data, updated=msg["t"]))
-        except OSError:
-            return  # a full disk must not interrupt USB
+        except OSError as exc:
+            if not self.failed:
+                self.failed = True
+                try:
+                    log("cannot update the menu: %s" % exc.strerror)
+                except OSError:
+                    pass  # the log may be on the same full disk
+            return
+        self.failed = False
         self.previous, self.updated = data, msg["t"]
 
 
 def run_forever(explicit_port=None):
     feeder = Feeder()
-    menu = Menu()
     feeder.agents.start()
     finder = Finder(explicit_port)
     lender = Lender()
@@ -300,8 +312,7 @@ def run_forever(explicit_port=None):
                 log("lost the display: %s" % exc)
                 port.close()
                 port = None
-        menu.publish(msg, port.info.get("board", "unknown") if port else None,
-                     feeder.settings.get(), len(feeder.agents.history.badges), feeder.app[1])
+        feeder.publish_menu(msg, port)
         # Sleep for a second, or until an agent changes state, the button is pressed or
         # someone wants the meter.
         wake = feeder.agents.wake

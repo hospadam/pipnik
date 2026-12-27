@@ -349,7 +349,7 @@ def uninstall(everything=False):
     except Trouble as exc:
         raise Trouble("%s\n  So Pipnik stays. Repair that file, or take it out by hand, and uninstall again" % exc)
     stop()
-    for path in (PLIST, COMMAND, LOG):
+    for path in (PLIST, COMMAND, LOG, os.path.join(STATE_DIR, "menu.json")):
         if os.path.exists(path):
             os.unlink(path)
     if our_menu():

@@ -20,7 +20,7 @@ final class Meter: ObservableObject {
     func refresh() {
         let url = home.appending(path: ".local/share/pipnik/state/menu.json")
         let next = Snapshot.read(url, now: Date().timeIntervalSince1970)
-        if state?.updated != next?.updated { state = next }
+        if state != next { state = next }
     }
 
     func send(_ args: String...) {
@@ -244,18 +244,23 @@ struct AccountView: View {
     }
 
     var body: some View {
+        let now = Date().timeIntervalSince1970
         let claude = provider.name == "Claude"
         let tint = claude ? Color(red: 0.91, green: 0.46, blue: 0.31) : Color(red: 0.05, green: 0.73, blue: 0.61)
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 7) {
-                AccountMark(claude: claude, tint: tint)
+                if claude || provider.name == "OpenAI" {
+                    AccountMark(claude: claude, tint: tint)
+                } else {
+                    Image(systemName: "person.circle")
+                }
                 Text(provider.name).font(.system(size: 15, weight: .bold, design: .rounded))
                 if provider.fetched > 0 && !provider.windows.isEmpty {
                     Text("Synced \(age)").font(.caption).foregroundStyle(.secondary)
                         .help("Last synced \(Date(timeIntervalSince1970: provider.fetched).formatted())")
                 }
                 Spacer()
-                if provider.windows.count == 1, let first = provider.windows.first { remaining(first) }
+                if provider.windows.count == 1, let first = provider.windows.first { remaining(first.remaining(at: now)) }
             }
             if provider.windows.isEmpty {
                 Text(provider.status).foregroundStyle(.secondary)
@@ -263,21 +268,21 @@ struct AccountView: View {
             ForEach(provider.windows.indices, id: \.self) { i in
                 let limit = provider.windows[i]
                 let reset = Date(timeIntervalSince1970: limit.reset)
-                let expired = limit.reset > 0 && reset <= Date()
+                let left = limit.remaining(at: now)
                 let label = limit.label == "WEEK" ? "Weekly" : limit.label == "5 HR" ? "5-hour window" : limit.label.capitalized
                 let multiple = provider.windows.count > 1
                 if multiple {
                     HStack {
                         Text(label).font(.callout.weight(.medium))
                         Spacer()
-                        remaining(limit)
+                        remaining(left)
                     }
                 }
-                GaugeBar(percent: expired ? 0 : limit.left, color: tint)
+                GaugeBar(percent: left ?? 0, color: tint)
                 HStack(spacing: 4) {
                     if !multiple { Text(label).fontWeight(.medium) }
                     Spacer()
-                    if expired { Text("Waiting for refresh") }
+                    if left == nil { Text("Waiting for refresh") }
                     else if limit.reset > 0 {
                         Image(systemName: "arrow.clockwise").font(.system(size: 10, weight: .medium))
                         let format: Date.FormatStyle = Calendar.current.isDateInToday(reset)
@@ -289,13 +294,12 @@ struct AccountView: View {
         }
     }
 
-    private func remaining(_ limit: Snapshot.Limit) -> some View {
-        let expired = limit.reset > 0 && limit.reset <= Date().timeIntervalSince1970
+    private func remaining(_ left: Int?) -> some View {
         return HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(expired ? "—" : "\(limit.left)%")
+            Text(left.map { "\($0)%" } ?? "—")
                 .font(.system(size: 19, weight: .bold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(limit.left <= 10 && !expired ? Color.red : .primary)
-            Text("left").font(.callout).foregroundStyle(.secondary)
+                .foregroundStyle((left ?? 100) <= 10 ? Color.red : .primary)
+            if left != nil { Text("left").font(.callout).foregroundStyle(.secondary) }
         }
     }
 }
