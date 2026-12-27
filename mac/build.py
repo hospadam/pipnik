@@ -52,6 +52,21 @@ def runtime():
     run(dest / "bin/python3", "-IB", "-c", "import socket, termios, plistlib, json, ssl")
 
 
+def menu(info):
+    app = RES / "Pipnik.app"
+    binary = app / "Contents/MacOS/Pipnik"
+    binary.parent.mkdir(parents=True)
+    run("swiftc", "-O", "-parse-as-library", "-target", "arm64-apple-macos13.0",
+        HERE / "Menu.swift", HERE / "Pip.swift", HERE / "Snapshot.swift", "-o", binary)
+    metadata = dict(info, CFBundleIdentifier="local.pipnik.menu", CFBundleName="Pipnik",
+                    CFBundleExecutable=binary.name, LSUIElement=True)
+    (app / "Contents/Info.plist").write_bytes(plistlib.dumps(metadata))
+    resources = app / "Contents/Resources"
+    resources.mkdir()
+    shutil.copy(RES / "Pipnik.icns", resources)
+    sign(app)
+
+
 def build():
     if not PYTHON.exists():
         run("uv", "python", "install", "3.13.18", "--install-dir", OUT / "python", "--no-bin")
@@ -70,6 +85,7 @@ def build():
     for source in [*ROOT.glob("host/*.py"), HERE / "setup_helper.py", ROOT / "LICENSE"]:
         shutil.copy(source, RES)
     icon()
+    menu(info)
     runtime()
     sign(APP)
     run("codesign", "--verify", "--deep", "--strict", APP)

@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
 SHARE = os.path.join(HOME, ".local/share/pipnik")
 STATE_LINK = os.path.join(SHARE, "state")  # see statusline.state_dir
+MENU = os.path.join(HOME, "Applications/Pipnik.app")
 COMMAND = os.path.join(HOME, ".local/bin/pipnik")
 LOG = os.path.join(HOME, "Library/Logs/pipnik.log")
 DOMAIN = "gui/%d" % os.getuid()
@@ -330,6 +331,16 @@ def install(sure):
     return not problem
 
 
+def our_menu():
+    if os.path.islink(MENU):
+        return False
+    try:
+        with open(os.path.join(MENU, "Contents/Info.plist"), "rb") as f:
+            return plistlib.load(f).get("CFBundleIdentifier") == "local.pipnik.menu"
+    except (OSError, plistlib.InvalidFileException, AttributeError):
+        return False
+
+
 def uninstall(everything=False):
     try:
         for path in [settings_path()] + former_settings():
@@ -341,6 +352,8 @@ def uninstall(everything=False):
     for path in (PLIST, COMMAND, LOG):
         if os.path.exists(path):
             os.unlink(path)
+    if our_menu():
+        shutil.rmtree(MENU)
     shutil.rmtree(SHARE, ignore_errors=True)
     print("Pipnik is gone from this Mac")
     if everything:

@@ -3,6 +3,8 @@
 
 import json
 import os
+from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -130,6 +132,49 @@ class Accounts(Case):
         self.feeder.settings.set(accounts="both")
         msg = self.message()
         self.assertEqual(([line["p"] for line in msg["g"]], msg["q"]["p"]), ([1], 1))
+
+
+class Menu(Case):
+    @unittest.skipUnless(sys.platform == "darwin", "macOS menu app")
+    def test_swift_reads_usage_remaining_and_rejects_old_data(self):
+        msg = self.message()
+        msg["q"] = {"j": "private"}
+        msg["p"][0]["w"] = [dict(msg["p"][0]["w"][0], u=97)]
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(F, "STATE_DIR", tmp):
+            F.Menu().publish(msg, None, self.feeder.settings.get(), 3, "Terminal")
+            check = Path(tmp) / "check"
+            subprocess.run(["swiftc", root / "mac/Snapshot.swift", root / "tests/MenuCheck.swift",
+                            "-o", check], check=True)
+            subprocess.run([check, Path(tmp) / "menu.json", str(NOW)], check=True)
+
+    def test_minimal_snapshot_and_heartbeat(self):
+        msg = self.message()
+        msg.update(q={"j": "private"}, g=[{"j": "private"}])
+        msg["p"][0]["w"] = [dict(msg["p"][0]["w"][0], u=97, extra="private")]
+        menu = F.Menu()
+        with mock.patch.object(F, "write_json") as write:
+            def publish(board=None):
+                menu.publish(msg, board, self.feeder.settings.get(), 3, "Terminal")
+
+            publish()
+            snapshot = write.call_args.args[1]
+            self.assertNotIn("private", json.dumps(snapshot))
+            self.assertIsNone(snapshot["board"])
+            self.assertTrue(snapshot["waiting"])
+            self.assertEqual(snapshot["app"], "Terminal")
+            self.assertEqual(snapshot["providers"][0]["windows"][0]["used"], 97)
+            self.assertEqual(snapshot["coats"][-1], "mint")
+            msg["t"] += 1
+            publish()
+            write.assert_called_once()
+            publish("s3-lcd-320x480")
+            self.assertEqual(write.call_count, 2)
+            msg["t"] += F.SEND_INTERVAL
+            publish("s3-lcd-320x480")
+            self.assertEqual(write.call_count, 3)
+            write.side_effect = OSError()
+            publish()
 
 
 class Messages(Case):

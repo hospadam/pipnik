@@ -57,6 +57,8 @@ sys.exit(s.main(sys.argv[1:]))
         env["CLAUDE_CONFIG_DIR"] = self.path("custom")
         self.settings = self.path("custom/settings.json")
         self.assertIn("paired", run("install"))
+        menu = self.path("Applications/Pipnik.app/Contents/MacOS/Pipnik")
+        self.assertTrue(os.access(menu, os.X_OK))
         del env["CLAUDE_CONFIG_DIR"]
         self.assertFalse(os.path.exists(self.settings))
         self.assertIn("paired", run("install", "claude"))
@@ -68,6 +70,7 @@ sys.exit(s.main(sys.argv[1:]))
         self.assertIn(b"pipnik ", result)
         self.assertIn("removed", run("remove"))
         self.assertFalse(os.path.exists(runtime))
+        self.assertFalse(os.path.exists(menu))
         self.assertNotIn("statusline.py", self.read(self.settings))
 
 

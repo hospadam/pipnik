@@ -1,0 +1,45 @@
+import Foundation
+
+struct Snapshot: Decodable {
+    struct Limit: Decodable {
+        let label: String
+        let used: Double
+        let reset: TimeInterval
+        var left: Int { Int(min(100, max(0, 100 - used)).rounded()) }
+    }
+    struct Account: Decodable {
+        let name, status: String
+        let active: Int
+        let fetched: TimeInterval
+        let windows: [Limit]
+    }
+    struct Preferences: Decodable {
+        let name, coat, accounts, look: String
+        let companion, sounds, `case`: Bool
+    }
+    let updated: TimeInterval
+    let board: String?
+    let waiting: Bool
+    let app: String?
+    let level, progress, hat: Int?
+    let runs, minutes, streak: Int
+    let providers: [Account]
+    let preferences: Preferences
+    let coats: [String]
+    var active: Int { providers.reduce(0) { $0 + $1.active } }
+    var device: String {
+        switch board {
+        case "s3-lcd-320x480": return "Hosyond S3"
+        case "c6-lcd-147": return "Waveshare C6"
+        case nil: return "USB offline"
+        default: return "Connected"
+        }
+    }
+
+    static func read(_ url: URL, now: TimeInterval) -> Snapshot? {
+        guard let bytes = try? Data(contentsOf: url),
+              let snapshot = try? JSONDecoder().decode(Self.self, from: bytes),
+              (0...30).contains(now - snapshot.updated) else { return nil }
+        return snapshot
+    }
+}
