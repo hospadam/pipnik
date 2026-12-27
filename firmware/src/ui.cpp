@@ -7,14 +7,24 @@
 #include "board.h"
 #include "screens.h"
 
+#ifdef PIPNIK_S3
+static Gfx frame;
+static uint8_t orientation;
+#ifdef PIPNIK_SIM
+static uint16_t drawn[PIXELS];
+static uint8_t brightness;
+#else
+static uint16_t *drawn;
+#endif
+#else
 static MeterDisplay lcd;
 static Gfx frame(&lcd);
-static const int PIXELS = 172 * 320;
 alignas(4) static uint16_t drawn[PIXELS];    // memory for `frame`
 // A copy of what the panel is showing. LovyanGFX 1.3.1 stalls for 28 ms if what it is to send
 // starts 4 bytes before a multiple of 1024. No row does if this starts at a multiple of 8, as
 // the length of a row is one too, whichever way up the meter is.
 alignas(8) static uint16_t onPanel[PIXELS];
+#endif
 
 bool takeTurns(const Model& m) { return m.now % 8 >= 4; }
 
@@ -191,6 +201,10 @@ static void drawMeter(Gfx& g, int x, int y, int w, const Window& win, uint32_t a
     g.fillSmoothRoundRect(x, barY, fillW, barH, radius, rgb(barColor));
   }
 
+  if (LARGE_PANEL) {
+    for (int i = 1; i < 10; ++i) g.drawFastVLine(x + w * i / 10, barY, barH, rgb(0x121A30));
+  }
+
   // Pace tick: the share of the window's time that has already passed. Usage to the
   // right of the tick means the limit is being spent faster than it refills.
   if (!expired && win.durMin > 0 && win.resetsAt > now) {
@@ -242,7 +256,7 @@ static void drawKitten(Gfx& g, int cx, int cy, uint32_t color, uint32_t ms) {
 // current ("no link", "3h ago"); otherwise how many agents are ready, or failing that the plan.
 // Running agents have a screen of their own, see drawWork.
 static void drawHeader(Gfx& g, int x, int y, int w, const Provider& p, const Model& m) {
-  const lgfx::IFont* nameFont = &fonts::FreeSansBold9pt7b;
+  const lgfx::IFont* nameFont = LARGE_PANEL ? BOLD12 : BOLD;
   const int nameX = x + 14;
   const bool ready = m.linkUp && p.ready > 0;
   drawMark(g, x + 4, y + 15, ready, m.linkUp ? p.color : C_DIM);
@@ -265,26 +279,26 @@ static void drawHeader(Gfx& g, int x, int y, int w, const Provider& p, const Mod
   }
   if (note[0]) {
     // The plan name is decoration, so it is left out rather than crowd the account name.
-    if (noteMatters || nameEnd + 10 + widthOf(g, note, TINY) <= x + w) {
-      text(g, note, x + w, y + 8, &fonts::Font2, noteColor, textdatum_t::top_right);
+    if (noteMatters || nameEnd + 10 + widthOf(g, note, LARGE_PANEL ? SMALL : TINY) <= x + w) {
+      text(g, note, x + w, y + (LARGE_PANEL ? 5 : 8), LARGE_PANEL ? SMALL : TINY, noteColor, textdatum_t::top_right);
     }
   }
 }
 
 // One of two accounts.
 static void drawPanel(Gfx& g, int px, int py, int pw, int ph, const Provider& p, const Model& m) {
-  const int pad = 10;
+  const int pad = LARGE_PANEL ? 18 : 10;
   const int x = px + pad;
   const int w = pw - 2 * pad;
-  drawHeader(g, x, py, w, p, m);
-  const int top = py + 32;
+  drawHeader(g, x, py + (LARGE_PANEL ? 11 : 0), w, p, m);
+  const int top = py + (LARGE_PANEL ? 44 : 32);
   const int bottom = py + ph - 4;
   const int avail = bottom - top;
   if (p.nWin == 0) {
     drawStatus(g, px + pw / 2, top + avail / 2 - 4, p.status[0] ? p.status : "no data");
   } else if (p.nWin == 1) {
     // With room to spare, the meter moves up a little to let the companion walk below it.
-    const int up = m.buddy.shown ? 12 : 0;
+    const int up = m.buddy.shown ? (LARGE_PANEL ? 30 : 12) : 0;
     drawMeter(g, x, top + (avail - meterHeight(true)) / 2 - up, w, p.win[0], p.color, m, true);
   } else {
     const int slot = avail / 2;
@@ -304,6 +318,7 @@ static bool hasBuddy(const Model& m) { return m.buddy.shown; }
 BuddyLook lookFor(const Model& m, Mood mood) {
   BuddyLook look;
   look.mood = mood;
+  if (LARGE_PANEL) look.background = 0x131D3D;
   look.hat = (Hat)m.buddy.hat;
   look.coat = m.buddy.coat;
   look.ms = m.ms;
@@ -474,11 +489,12 @@ static void drawStroller(Gfx& g, int left, int right, int floorY, int size, cons
 
 // A single account has the whole screen to itself, and the companion more room than usual.
 static void drawOnlyAccount(Gfx& g, int W, int H, const Provider& p, const Model& m) {
-  static const int PAD = 10, GAP = 24;
+  static const int PAD = LARGE_PANEL ? 18 : 10, GAP = 24;
   const bool landscape = W > H;
-  const int size = landscape ? 34 : p.nWin < 2 ? 68 : 44;  // of the companion, if there is one
-  const int top = 32, bottom = H - (!hasBuddy(m) ? 4 : landscape ? 52 : size * 3 / 2 + 28);
-  drawHeader(g, PAD, landscape ? 0 : 3, W - 2 * PAD, p, m);
+  const int size = LARGE_PANEL ? (landscape ? 59 : 88) : landscape ? 34 : p.nWin < 2 ? 68 : 44;  // of the companion, if there is one
+  const int top = LARGE_PANEL ? 48 : 32;
+  const int bottom = H - (!hasBuddy(m) ? 4 : landscape && !LARGE_PANEL ? 52 : size * 3 / 2 + 28);
+  drawHeader(g, PAD, LARGE_PANEL ? 11 : landscape ? 0 : 3, W - 2 * PAD, p, m);
   if (!p.nWin) {
     drawStatus(g, W / 2, (top + bottom) / 2, p.status[0] ? p.status : "no data");
   } else {
@@ -511,7 +527,7 @@ static void drawUsage(Gfx& g, int W, int H, const Model& m) {
   }
   if (roomy >= 0 && hasBuddy(m)) {
     const int left = landscape ? roomy * pw : 0;
-    drawStroller(g, left, left + pw, landscape ? H - 2 : (roomy + 1) * ph - 1, 30, m);
+    drawStroller(g, left, left + pw, landscape ? H - 2 : (roomy + 1) * ph - 1, LARGE_PANEL ? 49 : 30, m);
   }
 }
 
@@ -610,9 +626,9 @@ static void drawUsageStrip(Gfx& g, int W, int H, const Model& m) {
 static void drawWork(Gfx& g, int W, int H, const Model& m) {
   const bool landscape = W > H;
   const int band = stripTop(W, H);
-  const int cx = landscape ? 66 : W / 2;
-  const int cy = landscape ? 56 : 54;
-  const float radius = 43.5f;
+  const int cx = landscape ? (LARGE_PANEL ? 100 : 66) : W / 2;
+  const int cy = LARGE_PANEL ? (landscape ? 114 : 94) : landscape ? 56 : 54;
+  const float radius = LARGE_PANEL ? 76 : 43.5f;
   const int thick = 8;
   const int total = totalRunning(m);
   const bool done = total == 0;
@@ -631,20 +647,20 @@ static void drawWork(Gfx& g, int W, int H, const Model& m) {
   // The companion sits in the ring with the count underneath; without it, the count does.
   char num[8];
   snprintf(num, sizeof(num), "%d", total);
-  const int labelY = cy + 72;
+  const int labelY = cy + (LARGE_PANEL ? 119 : 72);
   if (hasBuddy(m)) {
     const bool idle = done || m.cheerUntil || m.greetUntil;
     BuddyLook look = lookFor(m, done ? Mood::Happy : idle ? restingMood(m) : Mood::Work);
     look.accent = workColor(m);
     look.agents = total;
-    drawBuddy(g, cx, cy + 25, 42, look);
+    drawBuddy(g, cx, cy + (LARGE_PANEL ? 46 : 25), LARGE_PANEL ? 80 : 42, look);
   } else if (!done) {
     text(g, num, cx, cy, BOLD24, C_TEXT, textdatum_t::middle_center);
   }
   if (done) {
     text(g, "ALL DONE", cx, labelY, landscape ? BOLD : BOLD12, C_TEXT, textdatum_t::baseline_center);
   } else if (hasBuddy(m)) {
-    const lgfx::IFont* word = landscape ? BOLD : BOLD12;
+    const lgfx::IFont* word = landscape && !LARGE_PANEL ? BOLD : BOLD12;
     const int numW = widthOf(g, num, BOLD18);
     int left = cx - (numW + 6 + widthOf(g, "RUNNING", word)) / 2;
     if (left < 4) left = 4;
@@ -655,8 +671,8 @@ static void drawWork(Gfx& g, int W, int H, const Model& m) {
   }
 
   // Projects, centred in the space beside the ring (landscape) or below it.
-  const int pitch = 25;
-  const int left = landscape ? 142 : 12;
+  const int pitch = LARGE_PANEL ? (landscape ? 40 : 32) : 25;
+  const int left = LARGE_PANEL ? (landscape ? 202 : 20) : landscape ? 142 : 12;
   const int right = W - 10;
   const int top = landscape ? 0 : labelY + 6;
   const int lines = m.nJobs + (m.moreJobs ? 1 : 0);
@@ -681,7 +697,7 @@ static void drawWork(Gfx& g, int W, int H, const Model& m) {
     } else {
       drawKitten(g, left + 4, y - 6, m.prov[job.prov].color, m.ms + i * 230);
     }
-    scrollText(g, job.project, left + 16, y, end - left - 16, SMALL, job.ready ? C_SUB : C_TEXT,
+    scrollText(g, job.project, left + 16, y, end - left - 16, LARGE_PANEL ? BOLD : SMALL, job.ready ? C_SUB : C_TEXT,
                m.ms);
   }
   if (m.moreJobs) {
@@ -706,15 +722,21 @@ static void drawAsk(Gfx& g, int W, int H, const Model& m) {
   const Ask& a = m.ask;
   const int band = stripTop(W, H);
   const bool buddy = hasBuddy(m);
-  g.fillRect(0, 0, W, band, rgb(C_ASK));
+  if (LARGE_PANEL) {
+    static const uint32_t alert[] = {0x1944B5, 0x2565E5, 0x13368E};
+    gradient(g, alert, 3, band);
+  } else {
+    g.fillRect(0, 0, W, band, rgb(C_ASK));
+  }
 
   // Which account, and how long it has been waiting.
   char wait[16] = "";
   if (a.since && m.now >= a.since) {
     fmtCountdown((int32_t)(m.now - a.since), wait, sizeof(wait), true);
   }
-  text(g, m.prov[a.prov].name, 10, 22, BOLD, C_TEXT, textdatum_t::baseline_left);
-  text(g, wait, W - 10, 22, SMALL, C_TEXT, textdatum_t::baseline_right);
+  const int pad = LARGE_PANEL ? 19 : 10;
+  text(g, m.prov[a.prov].name, pad, pad + 12, BOLD, C_TEXT, textdatum_t::baseline_left);
+  text(g, wait, W - pad, pad + 12, SMALL, C_TEXT, textdatum_t::baseline_right);
 
   char more[20] = "";
   if (a.more) snprintf(more, sizeof(more), "+%u more waiting", (unsigned)a.more);
@@ -728,7 +750,26 @@ static void drawAsk(Gfx& g, int W, int H, const Model& m) {
     hop = (int)(40 * t * (1 - t));
   }
 
-  if (landscape) {
+  if (LARGE_PANEL) {
+    const int cx = landscape && buddy ? 312 : W / 2;
+    const int room = landscape && buddy ? 313 : W - 28;
+    const int y = landscape ? 96 : buddy ? 231 : 151;
+    if (buddy) {
+      const int bx = landscape ? 86 : cx, by = landscape ? 147 : 116;
+      for (int r : {67, 77}) g.drawCircle(bx, by, r, rgb(0x5088F2));
+      drawBuddy(g, bx, by + 53 - hop, 91, look);
+    }
+    text(g, "NEEDS INPUT", cx, y, BOLD18, C_TEXT, textdatum_t::baseline_center);
+    fitText(g, a.project, cx, y + 39, room, BOLD12, C_TEXT, textdatum_t::baseline_center);
+    fitText(g, a.why, cx, y + 67, room, SMALL, 0xE1EDFF, textdatum_t::baseline_center);
+    text(g, more, cx, y + 92, SMALL, C_TEXT, textdatum_t::baseline_center);
+    if (a.app[0]) {
+      snprintf(hint, sizeof(hint), "Tap to open %s", a.app);
+      const int w = room - 16;
+      g.fillSmoothRoundRect(cx - w / 2, band - 64, w, 44, 12, rgb(0xEDF4FF));
+      fitText(g, hint, cx, band - 36, w - 18, BOLD, 0x103481, textdatum_t::baseline_center);
+    }
+  } else if (landscape) {
     const int left = buddy ? 72 : 0;
     const int cx = (left + W) / 2;
     if (buddy) drawBuddy(g, 42, 106 - hop, 52, look);
@@ -785,6 +826,57 @@ static void drawToday(Gfx& g, int W, int H, const Model& m) {
   const bool buddy = hasBuddy(m);
   char clock[8], date[16];
   fmtClock(m, clock, sizeof(clock), date, sizeof(date));
+
+  if (LARGE_PANEL) {
+    const int cx = landscape ? 106 : W / 2;
+    text(g, date, 18, 32, SMALL, 0xB6C6EA, textdatum_t::baseline_left);
+    text(g, clock, W - 18, 32, BOLD12, C_TEXT, textdatum_t::baseline_right);
+    const int floor = landscape ? 194 : 166;
+    if (buddy) {
+      BuddyLook look = lookFor(m, totalRunning(m) && !m.cheerUntil && !m.greetUntil ? Mood::Work : restingMood(m));
+      look.accent = workColor(m);
+      look.agents = totalRunning(m);
+      drawBuddy(g, cx, floor, 96, look);
+      char caption[44];
+      snprintf(caption, sizeof(caption), "%s  /  Level %u", m.buddy.name, (unsigned)m.buddy.level);
+      fitText(g, caption, cx, floor + 27, 196, BOLD, 0xDDD4FF, textdatum_t::baseline_center);
+      const int fill = 152 * m.buddy.progress / 100;
+      g.fillRoundRect(cx - 76, floor + 38, 152, 6, 3, rgb(0x30395A));
+      if (fill) g.fillRoundRect(cx - 76, floor + 38, fill, 6, fill < 6 ? 0 : 3, rgb(C_BUDDY));
+    } else {
+      text(g, "Today", cx, floor - 25, BOLD18, C_TEXT, textdatum_t::baseline_center);
+    }
+    const int x = landscape ? 216 : 20, right = W - 20;
+    const Today& t = m.today;
+    const char* labels[] = {"Finished", "Worked", "Longest run", "Kept waiting"};
+    const uint32_t values[] = {t.finished, t.worked, t.longest, t.waited};
+    char value[24];
+    for (int i = 0; i < 4; ++i) {
+      const int y = (landscape ? 71 : 247) + i * 32;
+      if (i) fmtMinutes(values[i], value, sizeof(value));
+      else snprintf(value, sizeof(value), "%u", (unsigned)t.finished);
+      text(g, labels[i], x, y, SMALL, 0xBAC6E1, textdatum_t::baseline_left);
+      text(g, value, right, y, BOLD, C_TEXT, textdatum_t::baseline_right);
+      g.drawFastHLine(x, y + 10, right - x, rgb(0x263050));
+    }
+    if (t.streak >= 2) {
+      snprintf(value, sizeof(value), "%u days in a row", (unsigned)t.streak);
+      text(g, value, landscape ? cx : right, landscape ? 272 : H - 101, SMALL, C_BUDDY,
+           landscape ? textdatum_t::baseline_center : textdatum_t::baseline_right);
+    }
+    text(g, "Daily runs", x, H - 101, BOLD, C_TEXT, textdatum_t::baseline_left);
+    const int step = (right - x) / 7;
+    const int day = ((int64_t(m.now) + m.utcOffset) / 86400 + 4) % 7;
+    const char* days[] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
+    uint16_t peak = 1;
+    for (auto n : t.week) if (n > peak) peak = n;
+    for (int i = 0; i < 7; ++i) {
+      const int mid = x + i * step + step / 2, h = 3 + 54 * t.week[i] / peak;
+      g.fillRoundRect(mid - 11, H - 36 - h, 22, h, h < 8 ? 1 : 4, rgb(i == 6 ? C_BUDDY : 0x526CB1));
+      text(g, days[(day + i + 1) % 7], mid, H - 15, TINY, i == 6 ? C_TEXT : C_SUB, textdatum_t::baseline_center);
+    }
+    return;
+  }
 
   const int side = landscape ? 132 : W;  // width of the part with the companion
   const int cx = side / 2;
@@ -850,11 +942,12 @@ static void drawLevelUp(Gfx& g, int W, int H, const Model& m) {
   drawConfetti(g, W, 0, H, m.ms);
   BuddyLook look = lookFor(m, Mood::Happy);
   if (m.buddy.unlocked) look.hat = (Hat)m.buddy.unlocked;
-  const int cx = landscape ? 66 : W / 2;
-  drawBuddy(g, cx, landscape ? 142 : 176, landscape ? 76 : 96, look);
+  const int cx = landscape ? (LARGE_PANEL ? 112 : 66) : W / 2;
+  if (LARGE_PANEL) drawBuddy(g, cx, landscape ? 245 : 272, 142, look);
+  else drawBuddy(g, cx, landscape ? 142 : 176, landscape ? 76 : 96, look);
   char line[32];
-  const int tx = landscape ? 222 : W / 2;
-  int y = landscape ? 78 : 222;
+  const int tx = landscape ? (LARGE_PANEL ? 344 : 222) : W / 2;
+  int y = LARGE_PANEL ? (landscape ? 148 : 350) : landscape ? 78 : 222;
   snprintf(line, sizeof(line), "LEVEL %u", (unsigned)m.buddy.level);
   text(g, line, tx, y, BOLD18, C_TEXT, textdatum_t::baseline_center);
   if (m.buddy.unlocked) {
@@ -865,41 +958,77 @@ static void drawLevelUp(Gfx& g, int W, int H, const Model& m) {
   text(g, line, tx, y + 26, SMALL, C_BUDDY, textdatum_t::baseline_center);
 }
 
-static void drawAsleep(Gfx& g, int W, int H, const Model& m) {
-  const int cx = W / 2;
-  const int floorY = H / 2 + 14;
+// A wall charger supplies power but no clock. Keep time only after a real sync.
+static void drawOffline(Gfx& g, int W, int H, const Model& m, bool asleep) {
+  const bool wide = W > H;
+  const int cx = wide ? W * 2 / 3 : W / 2;
+  const int pipX = wide ? W / 5 : cx;
+  const int size = LARGE_PANEL ? (wide ? 113 : 133) : (wide ? 65 : 83);
+  const int floor = wide ? H / 2 + size / 2 : H / 2 - 18;
+  const int y = wide ? H / 2 - (LARGE_PANEL ? 47 : 29) : H / 2 + (LARGE_PANEL ? 39 : 15);
+  const int pitch = LARGE_PANEL ? 31 : 22;
+  const auto center = textdatum_t::baseline_center;
   if (hasBuddy(m)) {
-    if (m.buddy.hat == (uint8_t)Hat::Santa) drawSnow(g, W, H, m.ms);
-    drawBuddy(g, cx, floorY, 72, lookFor(m, Mood::Asleep));
-    // Three z's drift up, each from where the one before it has got to.
-    for (int i = 0; i < 3; i++) {
-      const float up = ((m.ms + i * 1400) % 4200) / 4200.0f;
-      const int x = cx + 34 + (int)(up * 16 + sinf(up * 9) * 3);
-      text(g, "z", x, floorY - 44 - (int)(up * 34), up < 0.4f ? TINY : SMALL,
-           mix(C_BUDDY, C_BG, up), textdatum_t::middle_center);
-    }
+    if (asleep && m.buddy.hat == (uint8_t)Hat::Santa) drawSnow(g, W, H, m.ms);
+    drawBuddy(g, pipX, floor, size, lookFor(m, asleep ? Mood::Asleep : Mood::Calm));
+  } else {
+    text(g, "PIPNIK", pipX, floor - size / 2, BOLD12, C_BUDDY, center);
   }
   if (m.everSynced) {
     char clock[8];
     fmtClock(m, clock, sizeof(clock), nullptr, 0);
-    text(g, clock, cx, floorY + 44, BOLD18, C_SUB, textdatum_t::baseline_center);
+    text(g, clock, pipX, wide ? H - 15 : (LARGE_PANEL ? 37 : 24), BOLD, C_SUB, center);
   }
-}
-
-static void drawBoot(Gfx& g, int W, int H, const Model& m) {
-  int y = H / 2 - 16;
-  if (hasBuddy(m)) {
-    drawBuddy(g, W / 2, H / 2 + 14, 72, lookFor(m, Mood::Calm));
-    y = H / 2 + 36;
+  text(g, "Offline", cx, y, LARGE_PANEL ? BOLD18 : BOLD12, C_TEXT, center);
+  text(g, "Connect to a Mac", cx, y + pitch + 4, SMALL, 0xC3CFEA, center);
+  text(g, "running Pipnik", cx, y + 2 * pitch + 4, SMALL, 0xC3CFEA, center);
+  const int hint = wide ? H - (LARGE_PANEL ? 53 : 18) : H - (LARGE_PANEL ? 48 : 26);
+  const char* action = LARGE_PANEL ? (asleep ? "Tap to wake" : "Tap for Tower")
+                                  : (asleep ? "Press to wake" : "Press for Tower");
+  text(g, action, cx, hint, LARGE_PANEL ? BOLD : TINY, 0x80E9CD, center);
+  for (int i = -1; i <= 1; ++i) {
+    const bool lit = (m.ms / 420) % 3 == (uint32_t)(i + 1);
+    g.fillCircle(cx + 12 * i, hint - (LARGE_PANEL ? 32 : 22), 2, rgb(lit ? 0x80E9CD : 0x435173));
   }
-  text(g, "PIPNIK", W / 2, y, BOLD, C_TEXT, textdatum_t::middle_center);
-  text(g, "waiting for Mac", W / 2, y + 26, SMALL, C_SUB, textdatum_t::middle_center);
 }
 
 // ---------------------------------------------------------------------------
 // Putting it on the panel
 // ---------------------------------------------------------------------------
 
+#ifdef PIPNIK_S3
+int uiWidth() { return orientation & 1 ? PANEL_LONG : PANEL_SHORT; }
+int uiHeight() { return orientation & 1 ? PANEL_SHORT : PANEL_LONG; }
+
+void uiSetRotation(uint8_t rotation) {
+  orientation = rotation & 3;
+  frame.setBuffer(drawn, uiWidth(), uiHeight(), 16);
+}
+
+void uiInit(uint8_t rotation) {
+#ifndef PIPNIK_SIM
+  drawn = (uint16_t*)ps_malloc(PIXELS * sizeof(uint16_t));
+  if (!drawn) abort();
+  initHosyond();
+#endif
+  uiSetRotation(rotation);
+}
+
+void uiSetBrightness(uint8_t level) {
+#ifdef PIPNIK_SIM
+  brightness = level;
+#else
+  ledcWrite(pins::LCD_BL, level);
+#endif
+}
+
+// Transfers finish before the next frame, so screenshots can use the sprite directly.
+static void sendFrame() {
+#ifndef PIPNIK_SIM
+  sendHosyond(drawn, orientation);
+#endif
+}
+#else
 // Both start out black.
 static void setUp(uint8_t rotation) {
   lcd.setRotation(rotation & 3);
@@ -945,17 +1074,31 @@ void uiSetRotation(uint8_t rotation) { setUp(rotation); }
 void uiSetBrightness(uint8_t level) { lcd.setBrightness(level); }
 int uiWidth() { return lcd.width(); }
 int uiHeight() { return lcd.height(); }
+#endif
 
 void uiDraw(const Model& m) {
   // Draw off-screen and send the finished frame, so that the display never flickers.
   Gfx& g = frame;
-  const int W = lcd.width();
-  const int H = lcd.height();
+  const int W = g.width();
+  const int H = g.height();
 
-  g.fillScreen(rgb(C_BG));
-  switch (screenFor(m)) {
-    case Screen::Boot: drawBoot(g, W, H, m); break;
-    case Screen::Asleep: drawAsleep(g, W, H, m); break;
+  const Screen page = screenFor(m);
+  if (LARGE_PANEL && page != Screen::Asleep && page != Screen::Tower &&
+      page != Screen::Parked && !(page == Screen::Work && m.ship)) {
+    static const uint32_t night[] = {0x19244B, 0x0E1530, 0x070B19};
+    gradient(g, night, 3);
+    if (page != Screen::Usage) {
+      for (int i = 0; i < 80; ++i) {
+        const uint32_t star = scramble(i + 23);
+        g.drawPixel(star % W, (star >> 12) % H, rgb(i % 4 ? 0x384677 : 0x697BA5));
+      }
+    }
+  } else {
+    g.fillScreen(rgb(C_BG));
+  }
+  switch (page) {
+    case Screen::Boot: drawOffline(g, W, H, m, false); break;
+    case Screen::Asleep: drawOffline(g, W, H, m, true); break;
     case Screen::Ask: drawAsk(g, W, H, m); break;
     case Screen::LevelUp: drawLevelUp(g, W, H, m); break;
     case Screen::Work: m.ship ? drawFlight(g, W, H, m) : drawWork(g, W, H, m); break;
@@ -986,16 +1129,20 @@ void uiDraw(const Model& m) {
   sendFrame();
 }
 
-// Reads the panel's own memory, so this is what it really shows.
+// Read the LCD on the C6 and the last submitted frame on the S3.
 void uiDumpScreenshot(Stream& out) {
-  const int w = lcd.width();
-  const int h = lcd.height();
+  const int w = uiWidth();
+  const int h = uiHeight();
   out.printf("SHOT %d %d\n", w, h);
   static const char HEX_DIGITS[] = "0123456789abcdef";
-  static uint16_t pixels[320];
-  static char row[320 * 4 + 2];
+  static uint16_t pixels[PANEL_LONG];
+  static char row[PANEL_LONG * 4 + 2];
   for (int y = 0; y < h; y++) {
+#ifdef PIPNIK_S3
+    for (int x = 0; x < w; x++) pixels[x] = __builtin_bswap16(drawn[y * w + x]);
+#else
     lcd.readRect(0, y, w, 1, (lgfx::rgb565_t*)pixels);
+#endif
     char* p = row;
     for (int x = 0; x < w; x++) {
       const uint16_t c = pixels[x];
@@ -1012,6 +1159,11 @@ void uiDumpScreenshot(Stream& out) {
 }
 
 #ifdef PIPNIK_SIM
+#ifdef PIPNIK_S3
+const uint16_t* uiPixels() { return drawn; }
+uint8_t uiBrightness() { return brightness; }
+#else
 const uint16_t* uiPixels() { return onPanel; }
 uint8_t uiBrightness() { return lcd.brightness; }
+#endif
 #endif

@@ -74,11 +74,11 @@ void drawParty(Gfx& g, int W, int H, const Model& m) {
   if (buddy) {
     BuddyLook look = lookFor(m, Mood::Happy);
     look.hat = Hat::Party;
-    drawBuddy(g, landscape ? 60 : W / 2, H - 10, landscape ? 80 : 72, look);
+    drawBuddy(g, landscape ? (LARGE_PANEL ? 100 : 60) : W / 2, H - 10, LARGE_PANEL ? 132 : landscape ? 80 : 72, look);
   }
   if (landscape) {
-    drawBanner(g, m.party, buddy ? 214 : W / 2, 88, buddy ? 196 : W - 16);
+    drawBanner(g, m.party, buddy ? (LARGE_PANEL ? 337 : 214) : W / 2, LARGE_PANEL ? 172 : 88, buddy ? (LARGE_PANEL ? 260 : 196) : W - 16);
   } else {
-    drawBanner(g, m.party, W / 2, buddy ? 150 : H / 2, W - 10);
+    drawBanner(g, m.party, W / 2, buddy ? (LARGE_PANEL ? 196 : 150) : H / 2, W - 10);
   }
 }

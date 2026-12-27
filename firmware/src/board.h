@@ -1,10 +1,15 @@
-// Pin map and display driver setup for the Waveshare ESP32-C6-LCD-1.47.
+// Board-specific pins and display drivers.
 #pragma once
 
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 
+#include "geometry.h"
+
 namespace pins {
+#ifdef PIPNIK_S3
+constexpr int BOOT_BTN = 0, RGB_LED = 40, LCD_BL = 41;
+#else
 constexpr int LCD_MOSI = 6;
 constexpr int LCD_SCLK = 7;
 constexpr int LCD_CS = 14;
@@ -14,6 +19,7 @@ constexpr int LCD_BL = 22;   // backlight, active high
 constexpr int SD_CS = 4;     // microSD shares the LCD's SPI bus
 constexpr int RGB_LED = 8;   // WS2812; strap pin, so never drive it before setup()
 constexpr int BOOT_BTN = 9;  // the only user button, active low
+#endif
 }  // namespace pins
 
 #ifdef PIPNIK_SIM
@@ -30,9 +36,17 @@ class MeterDisplay : public lgfx::LGFX_Sprite {
   void resize(uint8_t r) {
     deleteSprite();
     setColorDepth(16);
-    createSprite((r & 1) ? 320 : 172, (r & 1) ? 172 : 320);
+    createSprite((r & 1) ? PANEL_LONG : PANEL_SHORT, (r & 1) ? PANEL_SHORT : PANEL_LONG);
   }
 };
+
+#elif defined(PIPNIK_S3)
+
+void initHosyond();
+bool touchDown();
+bool touchReady();
+uint32_t touchCount();
+void sendHosyond(const uint16_t* pixels, uint8_t rotation);
 
 #else
 

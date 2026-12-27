@@ -142,7 +142,7 @@ class Screens(Case):
         m.wait(44_000)
         self.assertEqual(m.screen, "work")
         m.wait(2_000)
-        self.assertEqual(m.screen, self.HOME)  # greyed out, with "no link"
+        self.assertEqual(m.screen, "boot")  # no stale usage while offline
         m.wait(2 * MINUTE)
         self.assertEqual(m.screen, "asleep")
         m.send(BUSY)
@@ -153,7 +153,22 @@ class Screens(Case):
         m.wait(3 * MINUTE)
         self.assertEqual(m.screen, "asleep")
         m.button(100)
-        self.assertEqual(m.screen, "asleep")
+        self.assertEqual(m.screen, "boot")
+        m.button(100)
+        self.assertEqual(m.screen, "tower")
+        m.send(BUSY)
+        self.assertEqual(m.screen, "work")
+
+    def test_offline_game_before_first_sync(self):
+        m = self.meter()
+        m.button(100)
+        self.assertEqual(m.screen, "tower")
+        m.button(100, 100)
+        self.assertEqual(m.screen, "tower")
+        m.button(900)
+        self.assertEqual(m.screen, "boot")
+        m.send(USAGE)
+        self.assertEqual(m.screen, self.HOME)
 
 
 class Pressing(Case):
@@ -734,7 +749,7 @@ class Lights(Case):
         self.assertEqual(m.light, 0)
         m.button(100)
         m.wait(1_000)
-        self.assertEqual((m.light, m.screen), (255, "usage"))
+        self.assertEqual((m.light, m.screen), (255, "boot"))
         m.wait(15_000)
         self.assertEqual((m.light, m.screen), (0, "asleep"))
         m.send(USAGE)
@@ -1007,6 +1022,21 @@ class Pictures(Case):
                 m.send(*lines, SHOT, self.CLOSE_PAGES)
             out, _ = m.proc.communicate(timeout=60)
             self.assertEqual((m.proc.returncode, out.count(b"END\n")), (0, len(SCENES)))
+
+    def test_hosyond_scenes_fill_the_rotated_panel(self):
+        program = os.path.join(FIRMWARE, ".pio", "build", "emulator-s3", "program")
+        for rotation in range(4):
+            w, h = (480, 320) if rotation & 1 else (320, 480)
+            lines = [line for scene in SCENES.values() for line in (*scene, SHOT, self.CLOSE_PAGES)]
+            data = b"".join(json.dumps(line).encode() + b"\n" for line in lines)
+            out = subprocess.check_output([program, str(rotation)], input=data, timeout=60)
+            shots = out.split(("SHOT %d %d\n" % (w, h)).encode())[1:]
+            self.assertEqual(len(shots), len(SCENES))
+            for shot in shots:
+                rows = shot.split(b"END\n")[0].splitlines()
+                self.assertEqual(len(rows), h)
+                self.assertTrue(all(len(row) == w * 4 for row in rows))
+                self.assertTrue(any(row.strip(b"0") for row in rows))
 
     def test_the_scene_of_a_page_shows_that_page(self):
         for rotation in (0, 1):  # upright there is a launch pad in front of the first one

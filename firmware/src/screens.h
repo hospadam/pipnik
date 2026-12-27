@@ -1,6 +1,7 @@
 // What the files that draw the screens share. The rest of the program uses ui.h.
 #pragma once
 
+#include "geometry.h"
 #include "buddy.h"
 #include "draw.h"
 #include "model.h"

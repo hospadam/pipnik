@@ -49,7 +49,12 @@ then has no exhaust, only the warnings.
 | White check beside a name | An agent has finished and is ready for your next prompt |
 | "LOW FUEL" | A limit is at 90 % or more |
 | "3h ago" next to a name or under a tank | Those numbers were last refreshed that long ago |
-| "NO SIGNAL", or grey with "no link" | Nothing comes from the Mac: it is asleep, or Pipnik is not running there |
+| "Offline" | The display has power and is waiting for the Pipnik helper on a Mac |
+
+Pip appears at startup and returns after 45 seconds without an update. Connect to a Mac running
+Pipnik with a USB data cable. Live pages resume automatically. While offline, tap the Hosyond
+screen or press the Waveshare button to play Tower. The clock appears after the first time sync
+and keeps running while the display has power.
 
 The screen dims when nobody has touched the Mac for 15 minutes and nothing is going on, and after two hours
 even if something is. It goes to sleep with the Mac: dim after two minutes without a link, and dark after
@@ -98,12 +103,13 @@ make deploy && pipnik party "Shipped!"
 
 There are also some on the first occasion that you are at the Mac in a new year.
 
-**Sounds.** The display has no speaker, but the Mac can purr when an agent finishes and ping when one needs
+**Sounds.** The Mac can purr when an agent finishes and ping when one needs
 you: `pipnik set sounds on`.
 
 ## The button
 
 The one marked BOOT on the board. In the printed rocket, squeeze the two side fins.
+On the Hosyond 3.5-inch S3 you can also tap, double-tap or hold anywhere on the touchscreen.
 
 | Button | What happens |
 |---|---|
@@ -115,6 +121,8 @@ The one marked BOOT on the board. In the printed rocket, squeeze the two side fi
 The other button, RESET, starts the display again. It does no harm.
 
 ## The light
+
+The status light is on the Waveshare board.
 
 | Light | What it means |
 |---|---|
@@ -160,7 +168,8 @@ pipnik demo ask --for 20      # one made-up situation; `pipnik demo --help` list
 pipnik press                  # as if the button had been pressed; also `double` and `hold`
 pipnik shot screen.png        # what is on the screen; `--scale 3` makes it larger
 pipnik doctor                 # checks everything
-pipnik flash                  # puts the firmware on the board
+pipnik flash                  # installs the released Waveshare firmware
+python3 host/pipnik.py flash --board hosyond  # builds and installs from the repository for the S3
 ```
 
 If it says `command not found: pipnik`, the folder `~/.local/bin` is not on your `PATH`. This adds it, for
@@ -196,10 +205,9 @@ esptool --port /dev/cu.usbmodem1101 write-flash 0 before-pipnik.bin      # to pu
 `pipnik doctor` knows most of what can go wrong. It says nothing about your projects, so you can paste what
 it prints into a [bug report](https://github.com/hospadam/pipnik/issues/new/choose).
 
-**The display says "open Claude Code to sync".** Claude Code tells the limits only to its status line, after
-an answer in a terminal. Open `claude` there and send it something. Apps that run Claude Code for you do not
-show a status line, so while you only use those, the numbers get old; the display says how old. The same
-happens in a project that has a status line of its own in its `.claude` folder.
+**The display says "open Claude Code to sync".** Pipnik has no usage reading from the past five
+hours. Check `/usage` in Claude Code or get an answer in a terminal with Pipnik's status line enabled.
+Run `pipnik doctor` to see when the limits last updated.
 
 **"No plan limits reported".** Claude Code or Codex works, but with an API key or through a cloud provider,
 which have no such limits.

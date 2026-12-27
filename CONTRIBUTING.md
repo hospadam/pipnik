@@ -18,7 +18,8 @@ Pipnik is a hobby project, so answers may take a few days. All of this is welcom
 | `firmware/src/` | What runs on the board. [How it is divided up](docs/how-it-works.md#the-firmware) |
 | `firmware/sim/` | The emulator, which runs the same code on the Mac |
 | `host/` | What runs on the Mac, `pipnik.py` first of all |
-| `tests/` | Tests for both |
+| `mac/` | [Finder setup app and local disk image build](mac/README.md) |
+| `tests/` | Tests for the displays, Mac helper and installer |
 | `scripts/` | `test.sh` runs all of them, `preview.py` draws the screens, `codex.py` checks what Pipnik makes of Codex |
 | `case/` | The rocket, its design and the guide to building it |
 | `web/` | [The web page](https://hospadam.github.io/pipnik/), in which the firmware runs as WebAssembly |
@@ -121,10 +122,11 @@ Windows takes more, as its serial ports and sockets work differently.
 
 ## Other boards
 
-The pins and the display driver are in `firmware/src/board.h`, the button and the light in `main.cpp`. The
-screens are laid out for 172 × 320 pixels. On a somewhat larger display they should be a good start; on a
-smaller one, or one that is square, they would have to be drawn anew. The ESP32-C6 is slow at drawing, so others
-should not be a problem.
+The C6 and S3 share the application and USB protocol. The build selects the board driver in
+`firmware/src/board.h` and the native resolution in `geometry.h`. The S3 uses `hosyond.cpp`
+for QSPI and touch. Build both with `pio run -d firmware -e c6-lcd-147 -e s3-lcd-320x480`.
+Use `scripts/preview.py --hosyond` to preview the 320 × 480 layouts. The original 172 × 320
+layouts are the default.
 
 ## A new version
 

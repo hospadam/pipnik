@@ -9,3 +9,5 @@ case/build/
 # Fusion fills these up with leftovers of its memory, even of your sign-in.
 *.f3d
 web/out/
+
+mac/out/

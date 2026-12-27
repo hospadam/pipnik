@@ -22,38 +22,76 @@ rocket, flown by a robot cat called Pip.
 - **Pip keeps you company.** It gains levels, hats and badges as your agents finish their work, tells you
   what got done while you were away, and has a game and a crystal ball for while you wait.
 
-It takes a $12 board, a USB cable and one command. No soldering, no Wi-Fi, no account, no API key.
+Choose a small display for the printed rocket or a larger touchscreen for your desk.
+Both use USB for power and data. No soldering, Wi-Fi or separate Pipnik account needed.
 
 <br clear="right">
 
 ![Twelve screens: on the pad, lift-off, four agents running, arriving at Mars, needs input, landed, usage, today, badges, Tower, the crystal ball and a party](docs/screens.png)
 
-## What you need
+## Choose a display
 
-- **The board:** a [Waveshare ESP32-C6-LCD-1.47](https://www.waveshare.com/esp32-c6-lcd-1.47.htm), about
-  $12. Not the *Touch* one, which is a different board. If you want the rocket, take the version without
-  pin headers.
-- **A USB-C cable** that carries data, not only power.
-- **A Mac.** Pipnik is made on macOS 27, and nobody has tried it on others yet. Help with
-  [Linux](CONTRIBUTING.md#linux-and-windows) would be welcome.
-- **[Claude Code](https://code.claude.com/docs) 2.1.145 or later, or the
-  [Codex CLI](https://learn.chatgpt.com/docs/codex/cli), or both,** signed in with a plan. With an API key
-  there are no limits to show; the rest works.
+| Board | Screen | Controls | Case |
+|---|---|---|---|
+| [Waveshare ESP32-C6-LCD-1.47](https://www.waveshare.com/esp32-c6-lcd-1.47.htm) | 172 × 320 | BOOT button | Fits the printed rocket without pin headers |
+| [Hosyond ESP32-S3 ES3C35P](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display) | 320 × 480 | Capacitive touch | Standalone |
+
+Choose the standard Waveshare. Its *Touch* variant has different hardware. For the Hosyond,
+check for the ES3C35P board and ST77922 controller. [See the larger cockpit and Today page](docs/hosyond.png).
 
 ## Set it up
 
-Plug in the board, and then:
+For live activity, connect one display with a USB-C **data** cable and run the Pipnik helper on
+each Mac you use. Sign in to [Claude Code](https://code.claude.com/docs) 2.1.145 or later,
+the [Codex CLI](https://learn.chatgpt.com/docs/codex/cli), or both. Plan limits require a
+subscription. With an API key, the other features still work.
+
+### If you have Pipnik Setup and a preflashed display
+
+1. Plug in the display. Open **Pipnik Setup.dmg** and double-click **Pipnik Setup**.
+2. Choose whether to add Claude Code status line updates. Any existing status line keeps working.
+3. Click **Install & Connect**. When setup finishes, eject the disk image.
+
+The helper starts at login. Reopen setup to update the helper, pair another board or uninstall.
+Setup bundles Python and leaves the display firmware alone. It targets Apple silicon Macs running
+macOS 13 or later. The installer is currently a [local build](mac/README.md). There is no public
+DMG download yet.
+
+### If you have a factory board or are installing from GitHub
+
+To build the current firmware, use Python 3.10 or later and run these commands in Terminal.
+The first build downloads the board toolchain.
 
 ```bash
 git clone https://github.com/hospadam/pipnik.git
 cd pipnik
-./install.sh
+python3 -m venv .venv
+.venv/bin/pip install platformio
 ```
 
-It asks before it writes to the board, which replaces whatever is on there. It also asks before it adds
-itself to Claude Code's status line, the only place where Claude Code tells how much of your plan is used;
-a status line that you have already keeps working. From then on Pipnik starts by itself. macOS may tell you
-that `python3` can run in the background: that is it.
+Connect one board and run **one** command for your model. Confirming the first flash replaces
+the factory demo. USB alone cannot identify the display on a fresh board.
+
+| Board | Install the Mac helper and firmware |
+|---|---|
+| Waveshare | `./install.sh --board waveshare --build` |
+| Hosyond | `./install.sh --board hosyond --build` |
+
+For the original Waveshare release, `./install.sh` alone downloads the released firmware.
+The offline screen requires the newer firmware built from this checkout.
+
+**Updating an existing display?** The helper recognizes both models once they run Pipnik.
+If the installed firmware has the same version number, setup skips flashing. To get the latest
+screen changes, run `python3 host/pipnik.py flash --build` from the repository after the
+PlatformIO setup above. This keeps the display's saved settings.
+
+### On USB power alone
+
+Pip shows **Offline** at startup or after 45 seconds without updates. Tap the Hosyond screen
+or press the Waveshare button to play Tower. The clock appears after the Mac first sets it.
+Live pages return automatically when the helper reconnects.
+
+### Check the connection
 
 ```bash
 pipnik demo tour     # everything that the display can do, in a minute
@@ -68,13 +106,15 @@ there.
 
 ## Using it
 
-| The button | |
+Tap anywhere on the Hosyond screen or press BOOT on the Waveshare.
+
+| Control | Action |
 |---|---|
 | Press | The next page: usage, today, badges, Tower, crystal ball. On NEEDS INPUT, the agent's app |
 | Press twice | Brightness |
 | Hold | Turn the picture |
 
-| The light | |
+| Waveshare light | Meaning |
 |---|---|
 | Blinks blue | An agent needs you |
 | Flickers orange | Agents are running |
@@ -94,7 +134,7 @@ pipnik uninstall                        # removes it, but keeps Pip's level in c
 It tells nobody but the display, over the USB cable. The display has its Wi-Fi off and keeps no data of
 yours.
 
-- **Claude's limits** are what Claude Code passes to its status line after each answer.
+- **Claude's limits** come from the newer of Claude Code's local usage cache and its status line.
 - **OpenAI's limits** come from the Codex CLI, which asks OpenAI for them, signed in as you. Pipnik has it do
   that every three minutes, unless nobody has been at the Mac for two hours.
 - **What agents are up to** comes from `claude agents`, and for Codex from its session logs and the commands

@@ -2,8 +2,7 @@
 
 The program is copied to ~/.local/share/pipnik, because macOS does not let what runs in the
 background read files under ~/Documents without a privacy prompt. A launch agent starts it at
-login. Claude Code's status line gets a look at it, which is the only way to learn the limits of
-a Claude plan; a status line that is there already keeps working.
+login. Claude Code's status line supplies usage after each answer. An existing status line keeps working.
 """
 
 import glob
@@ -42,6 +41,10 @@ def tilde(path):
 
 def python():
     """The Python to run with from now on, by a name that still works after an update of it."""
+
+    bundled = os.path.join(SHARE, "runtime", "bin", "python3")
+    if os.access(bundled, os.X_OK):
+        return bundled
 
     def will_do(path):
         # Without Apple's developer tools, this is no Python but an offer to install them.
@@ -261,7 +264,7 @@ def join_status_line(sure):
         print("  Claude Code's status line is set up")
         return True
     before = status_line(settings)
-    question = "Claude Code tells how much of a plan is used to nobody but its status line.\n"
+    question = "Claude Code can send usage updates to its status line after each answer.\n"
     if before and inside(before) is None:
         question += "You have one, which stays as it is. Let Pipnik listen in on it?"
     else:
@@ -274,7 +277,7 @@ def join_status_line(sure):
             return True
         except (OSError, ValueError) as exc:
             print("  Cannot change %s: %s" % (tilde(path), reason(exc)))
-    print("  Without that, the display cannot show the limits of a Claude plan. To do it by hand, put this in\n"
+    print("  Pipnik can still use Claude Code’s local usage cache. To do it by hand, put this in\n"
           "  %s:\n  \"statusLine\": %s" % (tilde(path), json.dumps(with_ours(settings)["statusLine"])))
     return False
 

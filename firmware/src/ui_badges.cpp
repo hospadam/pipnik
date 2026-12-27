@@ -35,23 +35,31 @@ void drawBadges(Gfx& g, int W, int H, const Model& m) {
   for (int i = 0; i < BADGES; i++) count += m.badges.earned >> i & 1;
   char line[16];
   snprintf(line, sizeof(line), "%d of %d", count, BADGES);
-  text(g, "BADGES", 10, 22, BOLD, C_TEXT, textdatum_t::baseline_left);
-  text(g, line, landscape ? 188 : W - 10, 22, SMALL, C_SUB, textdatum_t::baseline_right);
+  const int pad = LARGE_PANEL ? 20 : 10;
+  text(g, "BADGES", pad, pad + 12, LARGE_PANEL ? BOLD12 : BOLD, C_TEXT, textdatum_t::baseline_left);
+  text(g, line, landscape && !LARGE_PANEL ? 188 : W - pad, pad + 12, SMALL, C_SUB, textdatum_t::baseline_right);
 
   // Each has its turn to be named and explained.
   const uint32_t open = pageLasts(Page::Badges) - (m.pageUntil - m.ms);
   const int turn = open / BADGE_TURN_MS % BADGES;
   const int columns = landscape ? 4 : 3;
-  const float r = landscape ? 18 : 20;
+  const float r = LARGE_PANEL ? 30 : landscape ? 18 : 20;
   for (int i = 0; i < BADGES; i++) {
-    const float x = landscape ? 30 + i % columns * 46 : W / 2 + (i % columns - 1) * 52;
-    const float y = landscape ? 52 + i / columns * 45 : 57 + i / columns * 49;
+    const float x = LARGE_PANEL ? (landscape ? 48 + i % columns * 73 : 160 + (i % columns - 1) * 90) : landscape ? 30 + i % columns * 46 : W / 2 + (i % columns - 1) * 52;
+    const float y = LARGE_PANEL ? 91 + i / columns * 76 : landscape ? 52 + i / columns * 45 : 57 + i / columns * 49;
     if (i == turn) stroke(g, x, y, x, y, r + 3, C_TEXT);
     drawBadge(g, x, y, r, i, m.badges.earned >> i & 1);
   }
   const BadgeInfo& info = BADGE_INFO[turn];
   const bool earned = m.badges.earned >> turn & 1;
-  if (landscape) {
+  if (LARGE_PANEL) {
+    const int cx = landscape ? 390 : W / 2, y = landscape ? 207 : 391;
+    if (landscape) drawBadge(g, cx, 117, 52, turn, earned);
+    else g.drawFastHLine(24, 361, W - 48, rgb(0x364670));
+    text(g, info.name, cx, y, landscape ? BOLD : BOLD12, earned ? C_TEXT : C_SUB, textdatum_t::baseline_center);
+    const auto font = landscape ? TINY : SMALL;
+    earned ? drawHow(g, info, cx, y + 27, font, 22) : drawProgress(g, m, turn, cx, y + 27, font, 22);
+  } else if (landscape) {
     drawBadge(g, 257, 62, 34, turn, earned);
     text(g, info.name, 257, 122, BOLD, earned ? C_TEXT : C_SUB, textdatum_t::baseline_center);
     earned ? drawHow(g, info, 257, 140, TINY, 16) : drawProgress(g, m, turn, 257, 140, TINY, 16);
@@ -70,10 +78,10 @@ void drawNewBadge(Gfx& g, int W, int H, const Model& m) {
   // It pops up, a little too far at first, in front of slowly turning rays.
   const uint32_t age = BADGE_MS - (m.badgeUntil - m.ms);
   const float t = age < 420 ? age / 420.0f : 1;
-  const float full = landscape ? 46 : 44;
+  const float full = LARGE_PANEL ? 77 : landscape ? 46 : 44;
   const float r = full * (t + 0.35f * sinf(t * 3.1416f));
-  const float cx = landscape ? 78 : W / 2;
-  const float cy = landscape ? H / 2 : 74;
+  const float cx = landscape ? (LARGE_PANEL ? 116 : 78) : W / 2;
+  const float cy = landscape ? H / 2 : LARGE_PANEL ? 121 : 74;
   for (int i = 0; i < 12; i++) {
     const float a = (i / 12.0f + m.ms % 12000 / 12000.0f) * 6.2832f;
     const float from = r + 7, to = r + (i % 2 ? 13 : 18);
@@ -82,8 +90,8 @@ void drawNewBadge(Gfx& g, int W, int H, const Model& m) {
   }
   drawBadge(g, cx, cy, r, m.badges.news, true);
 
-  const int tx = landscape ? 232 : W / 2;
-  int y = landscape ? 48 : 158;
+  const int tx = landscape ? (LARGE_PANEL ? 345 : 232) : W / 2;
+  int y = LARGE_PANEL ? (landscape ? 112 : 251) : landscape ? 48 : 158;
   text(g, "NEW BADGE", tx, y, BOLD, mix(info.color, C_TEXT, 0.5f), textdatum_t::baseline_center);
   text(g, info.name, tx, y += 27, BOLD12, C_TEXT, textdatum_t::baseline_center);
   drawHow(g, info, tx, y += 23, SMALL, 20);
@@ -94,5 +102,5 @@ void drawNewBadge(Gfx& g, int W, int H, const Model& m) {
     snprintf(line, sizeof(line), "+ a %s coat", coatName(look.coat));
     text(g, line, tx, y + 42, BOLD, C_BUDDY, textdatum_t::baseline_center);
   }
-  if (!landscape) drawBuddy(g, W / 2, H - 4, 36, look);
+  if (!landscape) drawBuddy(g, W / 2, H - 4, LARGE_PANEL ? 78 : 36, look);
 }

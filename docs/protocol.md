@@ -78,7 +78,11 @@ The numbers for hats, coats and badges are in `firmware/src/buddy.h`, `firmware/
 | `{"cmd":"bl","v":0}` | Brightness: 0 full, 1 medium, 2 low, 3 off |
 | `{"cmd":"best","v":0}` | The best score in Tower |
 | `{"cmd":"fresh"}` | What comes next is from somewhere else, so no change in it is news |
-| `{"cmd":"shot"}` | The screen, read back from the panel: `SHOT <width> <height>`, a line of RGB565 in hex for each row, `END` |
+| `{"cmd":"shot"}` | The screen from panel memory on the C6 or the submitted framebuffer on the S3: `SHOT <width> <height>`, a line of RGB565 in hex for each row, `END` |
+
+The optional `board` field in a hardware hello identifies the firmware target, `c6-lcd-147`
+or `s3-lcd-320x480`. Older Waveshare firmware omits it. The S3 also reports `touch` (whether
+the touch controller initialized) and `contacts` (touches since boot).
 
 ## Events
 

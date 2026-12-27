@@ -20,7 +20,11 @@ int smaller(int a, int b) { return a < b ? a : b; }
 
 // Most of the picture stands still, and takes much longer to draw than a frame may. So that
 // part is drawn once and kept until something in it changes.
-alignas(4) uint16_t kept[172 * 320];
+#if defined(PIPNIK_S3) && !defined(PIPNIK_SIM)
+uint16_t* kept = nullptr;
+#else
+alignas(4) uint16_t kept[PIXELS];
+#endif
 uint32_t keptSum = 0;
 
 // Sums up everything that the still part depends on.
@@ -34,12 +38,16 @@ struct Sum {
 
 template <typename Draw>
 void still(Gfx& g, const Sum& sum, Draw draw) {
+#if defined(PIPNIK_S3) && !defined(PIPNIK_SIM)
+  if (!kept) kept = (uint16_t*)ps_malloc(PIXELS * sizeof(uint16_t));
+  if (!kept) abort();
+#endif
   if (sum.value == keptSum) {
-    memcpy(g.getBuffer(), kept, sizeof(kept));
+    memcpy(g.getBuffer(), kept, PIXELS * sizeof(uint16_t));
     return;
   }
   draw();
-  memcpy(kept, g.getBuffer(), sizeof(kept));
+  memcpy(kept, g.getBuffer(), PIXELS * sizeof(uint16_t));
   keptSum = sum.value;
 }
 
@@ -57,7 +65,7 @@ void shade(Gfx& g, int top, int bottom, uint32_t above, uint32_t below) {
 // ---------------------------------------------------------------------------
 
 // It has a dome for a top. Row `y` is open for half[y] pixels on both sides of the middle.
-uint8_t half[320];
+uint8_t half[PANEL_LONG];
 int sill = 0;  // where it ends, and the instruments begin
 
 void shapeWindow(int W, int newSill) {
@@ -144,12 +152,23 @@ void drawSky(Gfx& g, const Hour& hour, float up) {
 void drawPad(Gfx& g, int W, const Hour& hour, int lower) {
   const uint16_t beam = rgb(0xB4434B), step = rgb(0xD9626A), hills = rgb(hour.hills);
   g.setClipRect(0, 0, W, sill);
+  if (LARGE_PANEL) {
+    for (int x = 0; x < W; ++x) {
+      const int ridge = 51 + 12 * sinf(x / 34.f) + 7 * sinf(x / 13.f) + 3 * sinf(x / 4.f);
+      g.drawFastVLine(x, sill - ridge + lower, ridge, rgb(mix(hour.hills, hour.sky[2], .42f)));
+    }
+    for (int i = 0; i < 44; ++i) {
+      const int x = 8 + i * 7, h = 27 + scramble(i) % 19;
+      g.fillRect(x, sill - h + lower, 8, h, rgb(hour.hills));
+      if (hour.stars && i % 3) g.fillRect(x + 2, sill - h + lower + 3, 2, 2, rgb(0xFFCF89));
+    }
+  }
   for (int x = 0; x < W; x++) {
-    static uint8_t tall[172];
+    static uint8_t tall[PANEL_SHORT];
     if (!tall[x]) tall[x] = (uint8_t)(24 + 6 * sinf(x / 19.0f + 1) + 4 * sinf(x / 7.3f));
     g.fillRect(x, sill - tall[x] + lower, 1, tall[x], hills);
   }
-  const int top = larger(46, sill - 84) + lower;
+  const int top = larger(46, sill - (LARGE_PANEL ? 136 : 84)) + lower;
   g.fillRect(22, top - 2, 2, sill - top + lower + 2, beam);
   g.fillRect(33, top - 2, 2, sill - top + lower + 2, beam);
   for (int y = top; y < sill; y += 11) {
@@ -291,7 +310,7 @@ void drawChair(Gfx& g, int cx, int floorY, int size) {
   g.clearClipRect();
 }
 
-constexpr int DESK = 41;  // height of the row of instruments, with a display in it
+constexpr int DESK = LARGE_PANEL ? 56 : 41;  // height of the row of instruments, with a display in it
 
 void drawDesk(Gfx& g, int W) {
   shade(g, sill, sill + DESK, 0x4A5188, 0x262B54);
@@ -320,8 +339,16 @@ void drawDisplay(Gfx& g, int W, int number, const char* words, uint32_t color, b
   const int checkW = check ? 20 : 0, numW = number ? widthOf(g, num, big) + 7 : 0;
   const lgfx::IFont* font = BOLD12;
   if (checkW + numW + widthOf(g, words, font) > W - 26) font = BOLD;
-  const int base = sill + DESK - (number ? 7 : 11);
+  if (LARGE_PANEL && widthOf(g, words, BOLD18) + checkW + numW < W - 54) font = BOLD18;
+  const int base = sill + DESK - (LARGE_PANEL ? 13 : number ? 7 : 11);
   int x = (W - checkW - numW - widthOf(g, words, font)) / 2;
+  if (LARGE_PANEL && x > 45) {
+    for (int i = 0; i < 4; ++i) {
+      const uint16_t ink = rgb(mix(0x45527F, 0x9BAAE0, i / 4.f));
+      for (int edge : {21 + i * 5, W - 24 - i * 5})
+        g.fillRect(edge, sill + 27 - i * 2, 3, 6 + 4 * i, ink);
+    }
+  }
   if (check) {
     stroke(g, x + 1, base - 7, x + 5, base - 2, 1.6f, C_FINISHED);
     stroke(g, x + 5, base - 2, x + 13, base - 13, 1.6f, C_FINISHED);
@@ -334,7 +361,7 @@ void drawDisplay(Gfx& g, int W, int number, const char* words, uint32_t color, b
 // Something the companion says.
 void drawRemark(Gfx& g, int W, const char* words) {
   const lgfx::IFont* font = widthOf(g, words, SMALL) <= W - 24 ? SMALL : TINY;
-  text(g, words, W / 2, sill + 27, font, C_BUDDY, textdatum_t::baseline_center);
+  text(g, words, W / 2, sill + (LARGE_PANEL ? 36 : 27), font, C_BUDDY, textdatum_t::baseline_center);
 }
 
 // ---------------------------------------------------------------------------
@@ -376,7 +403,8 @@ void drawBubbles(Gfx& g, int x0, int x1, int top, int bottom, uint32_t color, ui
 }
 
 // Lying down, under the decks.
-constexpr int FLAT = 21;
+constexpr int FLAT = LARGE_PANEL ? 29 : 21;
+constexpr int TANK_PITCH = FLAT + 5;
 
 void fillFlatTank(Gfx& g, int x0, int y0, int x1, const Gauge& gauge, const Model& m) {
   const int left = percentLeft(gauge, m.now);
@@ -392,8 +420,8 @@ void fillFlatTank(Gfx& g, int x0, int y0, int x1, const Gauge& gauge, const Mode
     if (left < 100) g.drawPixel(end - 1, y0 + i, rgb(mix(color, 0xFFFFFF, 0.55f)));
   }
   drawBubbles(g, x0 + 6, edge - 4, y0 + 2, y0 + FLAT - 1, mix(color, 0xFFFFFF, 0.35f), m.ms, x0 + y0);
-  const int base = y0 + 16;
-  text(g, gauge.name, x0 + 11, base + 4, TINY, C_TEXT, textdatum_t::bottom_left);
+  const int base = y0 + (LARGE_PANEL ? 21 : 16);
+  text(g, gauge.name, x0 + 11, base + 4, LARGE_PANEL ? BOLD : TINY, C_TEXT, textdatum_t::bottom_left);
   char note[16];
   if (warnsSoon(gauge, m, note, sizeof(note))) {
     text(g, note, x1 - 10, base, SMALL, C_TEXT, textdatum_t::baseline_right);
@@ -439,11 +467,19 @@ void fillTallTank(Gfx& g, int x0, int y0, int x1, int y1, const Gauge& gauge, co
     drawBubbles(g, x0 + 10, x1 - 10, larger(y0 + 8, top + 4), y1 - 4, mix(color, 0xFFFFFF, 0.32f), m.ms, x0);
   }
 
+  if (LARGE_PANEL) {
+    for (int i = 1; i < 10; ++i) {
+      const int y = y1 - (y1 - y0) * i / 10;
+      const int len = i == 5 ? 12 : 6;
+      g.drawFastHLine(x0 + 2, y, len, rgb(0xA7B8D2));
+      g.drawFastHLine(x1 - len - 2, y, len, rgb(0xA7B8D2));
+    }
+  }
   // Its name, with a check while an agent there has finished and is ready for another prompt.
   const bool ready = m.linkUp && p.ready && gauge.ofAccount();
   const int nameX = cx + (ready ? 8 : 0);
-  if (ready) drawMark(g, nameX - widthOf(g, gauge.name, TINY) / 2 - 8, y0 + 12, true, 0);
-  text(g, gauge.name, nameX, y0 + 17, TINY, 0xE4E7F6, textdatum_t::baseline_center);
+  if (ready) drawMark(g, nameX - widthOf(g, gauge.name, LARGE_PANEL ? BOLD : TINY) / 2 - 8, y0 + (LARGE_PANEL ? 19 : 12), true, 0);
+  text(g, gauge.name, nameX, y0 + (LARGE_PANEL ? 25 : 17), LARGE_PANEL ? BOLD : TINY, 0xE4E7F6, textdatum_t::baseline_center);
 
   char note[20] = "";
   uint32_t noteColor = 0xC9CDE6;
@@ -453,11 +489,11 @@ void fillTallTank(Gfx& g, int x0, int y0, int x1, int y1, const Gauge& gauge, co
     snprintf(note, sizeof(note), "%d%%", left);
     for (int i = 1; i >= 0; i--) {  // with a shadow, as the surface may be right behind it
       const int y = (y0 + y1) / 2 + 11 + i;
-      text(g, note, cx + i, y, BOLD12, i ? 0x0A0D20 : C_TEXT, textdatum_t::baseline_center);
-      text(g, "left", cx + i, y + 16, TINY, i ? 0x0A0D20 : C_TEXT, textdatum_t::baseline_center);
+      text(g, note, cx + i, y, LARGE_PANEL ? BOLD18 : BOLD12, i ? 0x0A0D20 : C_TEXT, textdatum_t::baseline_center);
+      text(g, "left", cx + i, y + (LARGE_PANEL ? 23 : 16), LARGE_PANEL ? SMALL : TINY, i ? 0x0A0D20 : C_TEXT, textdatum_t::baseline_center);
     }
     note[0] = '\0';
-    if (gauge.ofAccount()) text(g, limit->label, cx, y1 - 9, TINY, 0xE4E7F6, textdatum_t::baseline_center);
+    if (gauge.ofAccount()) text(g, limit->label, cx, y1 - (LARGE_PANEL ? 13 : 9), LARGE_PANEL ? BOLD : TINY, 0xE4E7F6, textdatum_t::baseline_center);
   }
   // Below it, when there will be more, or how old the numbers are.
   if (limit && p.fetchedAt && m.now >= p.fetchedAt + STALE_SECS) {
@@ -470,7 +506,7 @@ void fillTallTank(Gfx& g, int x0, int y0, int x1, int y1, const Gauge& gauge, co
     fmtCountdown((int32_t)(limit->resetsAt - m.now), time, sizeof(time), true);
     snprintf(note, sizeof(note), "full in %s", time);
   }
-  text(g, note, cx, g.height() - 7, TINY, noteColor, textdatum_t::baseline_center);
+  text(g, note, cx, g.height() - (LARGE_PANEL ? 12 : 7), LARGE_PANEL ? SMALL : TINY, noteColor, textdatum_t::baseline_center);
 }
 
 // ---------------------------------------------------------------------------
@@ -524,12 +560,17 @@ void drawCode(Gfx& g, float x, float floorY, float k, uint32_t light, uint32_t m
 // ---------------------------------------------------------------------------
 
 int deckHeight(int decks) {
+  if (LARGE_PANEL) {
+    static const uint8_t heights[] = {82, 82, 74, 61, 49, 42, 36};
+    return heights[smaller(decks, 6)];
+  }
   static const uint8_t TALL[] = {50, 50, 46, 39, 31, 25, 21};
   return TALL[smaller(decks, 6)];
 }
 constexpr int FLOOR = 3;  // of a deck
 
 float crewSize(int deck) {
+  if (LARGE_PANEL) return deck / 23.0f;
   return deck >= 46 ? 1.6f : deck >= 39 ? 1.42f : deck >= 31 ? 1.1f : deck >= 25 ? 0.92f : 0.76f;
 }
 
@@ -571,7 +612,17 @@ void fillDeck(Gfx& g, int W, int top, int deck, const Job& job, int index, const
   }
   const uint32_t noteColor = job.ready ? C_FINISHED : mix(color, 0xFFFFFF, 0.5f), nameColor = job.ready ? C_SUB : C_TEXT;
   const int x = 7 + (int)(33 * k), room = W - 4 - x, mid = top + (deck - FLOOR) / 2;
-  if (deck >= 31) {  // one under the other
+  if (LARGE_PANEL) {
+    const int width = room - 20;
+    const int extra = note[0] ? widthOf(g, note, SMALL) + 8 : 0;
+    if (deck >= 48 && extra && widthOf(g, job.project, BOLD) > width - extra) {
+      scrollText(g, job.project, x, mid - 2, width, BOLD, nameColor, m.ms);
+      text(g, note, x, mid + 17, TINY, noteColor, textdatum_t::baseline_left);
+    } else {
+      scrollText(g, job.project, x, mid + 6, width - extra, BOLD, nameColor, m.ms);
+      text(g, note, W - 24, mid + 6, SMALL, noteColor, textdatum_t::baseline_right);
+    }
+  } else if (deck >= 31) {  // one under the other
     const int apart = deck >= 39 ? 1 : 0;
     scrollText(g, job.project, x, mid - 1 - apart, room, SMALL, nameColor, m.ms);
     text(g, note, x, mid + 15 + 3 * apart, TINY, noteColor, textdatum_t::bottom_left);
@@ -593,9 +644,14 @@ void drawFlight(Gfx& g, int W, int H, const Model& m) {
   Gauge gauges[MAX_GAUGES];
   const int tanks = gaugesFor(m, gauges);
   const int decks = m.nJobs + (m.moreJobs ? 1 : 0), deck = deckHeight(decks);
-  const int hold = H - 5 - 26 * tanks, top = hold - decks * deck;  // where the tanks and decks begin
+  const int hold = H - 5 - TANK_PITCH * tanks, top = hold - decks * deck;  // where the tanks and decks begin
   shapeWindow(W, top - DESK);
-  const Stop& stop = ROUTE[m.stop];
+  Stop stop = ROUTE[m.stop];
+  if (LARGE_PANEL) {
+    stop.x = stop.x < 86 ? 56 : W - 56;
+    stop.y = smaller(sill / 2, 78);
+    stop.r = smaller(stop.r * 3 / 2, sill / 2 - 3);
+  }
 
   Sum sum;
   sum << 1 << decks << tanks << m.stop << m.nJobs;
@@ -610,7 +666,7 @@ void drawFlight(Gfx& g, int W, int H, const Model& m) {
       drawEmptyDeck(g, W, top + i * deck, deck, lit, used, lit ? m.prov[m.jobs[i].prov].color : 0);
     }
     shade(g, hold, H, 0x23284E, 0x0E1126);
-    for (int i = 0; i < tanks; i++) drawEmptyTank(g, 9, hold + 5 + i * 26, W - 9, hold + 5 + i * 26 + FLAT, FLAT / 2);
+    for (int i = 0; i < tanks; i++) drawEmptyTank(g, 9, hold + 5 + i * TANK_PITCH, W - 9, hold + 5 + i * TANK_PITCH + FLAT, FLAT / 2);
   });
 
   const float up = altitude(m);
@@ -629,7 +685,7 @@ void drawFlight(Gfx& g, int W, int H, const Model& m) {
 
   // The engines shake everything on the way up.
   const int shake = !done && up > 0.01f && up < 0.75f ? (int)(scramble(m.ms / 40) % 3) - 1 : 0;
-  const int size = smaller(74, (sill - 14) * 100 / 158);
+  const int size = smaller(LARGE_PANEL ? 115 : 74, (sill - 14) * 100 / 158);
   drawChair(g, cx + shake, sill - 2, size);
   BuddyLook look = lookFor(m, m.doneUntil ? Mood::Happy : done || m.cheerUntil || m.greetUntil ? restingMood(m) : Mood::Work);
   look.accent = workColor(m);
@@ -655,24 +711,30 @@ void drawFlight(Gfx& g, int W, int H, const Model& m) {
     snprintf(more, sizeof(more), "+%u more", (unsigned)m.moreJobs);
     text(g, more, cx, top + m.nJobs * deck + deck / 2 + 4, TINY, C_SUB, textdatum_t::baseline_center);
   }
-  for (int i = 0; i < tanks; i++) fillFlatTank(g, 9, hold + 5 + i * 26, W - 9, gauges[i], m);
+  for (int i = 0; i < tanks; i++) fillFlatTank(g, 9, hold + 5 + i * TANK_PITCH, W - 9, gauges[i], m);
 }
 
 void drawParked(Gfx& g, int W, int H, const Model& m) {
-  static const int SIZE = 62;
+  static const int SIZE = LARGE_PANEL ? 110 : 62;
   const int cx = W / 2;
-  shapeWindow(W, 116);
+  shapeWindow(W, LARGE_PANEL ? 203 : 116);
   Gauge gauges[MAX_GAUGES];
   const int tanks = gaugesFor(m, gauges);
-  const int tankTop = sill + DESK + 9, tankBottom = H - 25, tankW = tanks < 2 ? 104 : 66;
-  auto tankLeft = [&](int i) { return tanks < 2 ? cx - tankW / 2 : i ? W - 13 - tankW : 13; };
+  const int tankTop = sill + DESK + 9, tankBottom = H - (LARGE_PANEL ? 38 : 25);
+  const int tankW = LARGE_PANEL ? (tanks < 2 ? 170 : 124) : (tanks < 2 ? 104 : 66);
+  const int inset = LARGE_PANEL ? 19 : 13;
+  auto tankLeft = [&](int i) { return tanks < 2 ? cx - tankW / 2 : i ? W - inset - tankW : inset; };
   const Hour& hour = hourFor(m);
 
   Sum sum;
   sum << 2 << tanks << (uint32_t)hour.until;
   still(g, sum, [&] {
     drawSky(g, hour, 0);
-    if (hour.stars) drawPlanet(g, 134, 38, 13, Planet::Moon);
+    if (LARGE_PANEL) {
+      glow(g, W - 64, 60, 59, hour.stars ? 0x8275DA : 0xFFF0C8, 0.56f);
+      if (hour.stars) drawPlanet(g, W - 64, 60, 23, Planet::Moon);
+      else g.fillCircle(W - 64, 60, 21, rgb(0xFFF2D0));
+    } else if (hour.stars) drawPlanet(g, 134, 38, 13, Planet::Moon);
     else glow(g, 128, 40, 44, 0xFFF0C8, 0.9f), stroke(g, 128, 40, 128, 40, 11, 0xFFF6DC);
     drawPad(g, W, hour, 0);
     drawWall(g, W);
@@ -681,11 +743,11 @@ void drawParked(Gfx& g, int W, int H, const Model& m) {
     for (int i = 0; i < tanks; i++) drawEmptyTank(g, tankLeft(i), tankTop, tankLeft(i) + tankW, tankBottom, TALL_R);
   });
   if (hour.stars) {
-    for (int i = 0; i < 18; i++) {
+    for (int i = 0; i < (LARGE_PANEL ? 60 : 18); i++) {
       const uint32_t r = scramble(i * 31 + 5);
-      const int x = (int)(r % W), y = 6 + (int)((r >> 9) % 46);
-      const int dx = x - 134, dy = y - 38;
-      if ((m.ms / 500 + r) % 9 && inWindow(W, x, y) && dx * dx + dy * dy > 200) g.drawPixel(x, y, rgb(0xC9D2FF));
+      const int x = (int)(r % W), y = 6 + (int)((r >> 9) % (LARGE_PANEL ? 121 : 46));
+      const int dx = x - (LARGE_PANEL ? W - 64 : 134), dy = y - (LARGE_PANEL ? 60 : 38);
+      if ((m.ms / 500 + r) % 9 && inWindow(W, x, y) && dx * dx + dy * dy > (LARGE_PANEL ? 600 : 200)) g.drawPixel(x, y, rgb(0xC9D2FF));
     }
   }
 

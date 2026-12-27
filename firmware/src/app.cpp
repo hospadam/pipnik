@@ -52,6 +52,11 @@ void App::tick(uint32_t ms, uint32_t uptime, bool buttonDown, uint32_t downMs) {
   if (m_.linkUp && ms - lastHostMs_ >= LINK_TIMEOUT_MS) {
     m_.linkUp = false;
     m_.quietSince = ms;
+    if (m_.page != Page::Tower) openPage(Page::Home);
+    m_.nJobs = m_.moreJobs = 0;
+    for (auto& p : m_.prov) p.running = p.ready = 0;
+    m_.ask.active = false;
+    m_.doneUntil = m_.cheerUntil = 0;
     dirty_ = true;
   }
   const bool showingBadge = m_.badgeUntil;
@@ -127,6 +132,7 @@ void App::draw() {
 
 void App::press(Press p) {
   if (p == Press::None) return;
+  const bool sleeping = screenFor(m_) == Screen::Asleep;
   const bool dark = STEPS[brightness_] == 0;
   m_.awakeUntil = until(PAGE_MS);
   dirty_ = true;
@@ -134,6 +140,8 @@ void App::press(Press p) {
     setRotation(rotation_ + (m_.cased ? 2 : 1));  // it cannot lie on its side in the case
   } else if (dark) {
     setBrightness(0);  // any tap brings a switched-off screen back
+  } else if (sleeping) {
+    return;  // the first tap only wakes the display
   } else if (p == Press::DoubleTap && screenFor(m_) == Screen::Today && m_.buddy.shown && m_.linkUp) {
     // The Mac knows which coats there are to choose from.
     board_.mac().println("{\"ev\":\"coat\"}");
@@ -384,6 +392,7 @@ void App::steer() {
 void App::applyUpdate(const JsonDocument& doc) {
   const uint32_t t = doc["t"] | 0u;
   if (t == 0) return;
+  if (!m_.linkUp && m_.page == Page::Tower && !m_.tower.playing()) openPage(Page::Home);
   const bool wasWorking = screenFor(m_) == Screen::Work;
   const bool flew = totalRunning(m_) > 0;
   if (m_.everSynced) noticeResets(t);  // before the old numbers are gone
