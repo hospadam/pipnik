@@ -2,6 +2,7 @@
 """Draws every screen of the meter on the Mac, using the firmware's own code.
 
     scripts/preview.py                  all scenes, as two sheets (portrait and landscape)
+    scripts/preview.py --hosyond          the 3.5-inch screen, at native resolution
     scripts/preview.py ask busy         just these
     scripts/preview.py --film today     how a scene moves: one frame every 150 ms
     scripts/preview.py --hats           the companion in each of its hats and coats
@@ -36,8 +37,8 @@ SHOT = {"cmd": "shot"}
 DOCS = ("parked", "climb", "busy", "jump", "ask", "landing", "usage", "today", "badges", "towermid", "oracleknows", "party")
 
 
-def build():
-    done = subprocess.run([flasher.platformio(), "run", "-e", "emulator", "-s"], cwd=flasher.FIRMWARE, stderr=subprocess.PIPE)
+def build(environment="emulator"):
+    done = subprocess.run([flasher.platformio(), "run", "-e", environment, "-s"], cwd=flasher.FIRMWARE, stderr=subprocess.PIPE)
     if done.returncode:
         sys.exit(done.stderr.decode("utf-8", "replace"))
 
@@ -114,17 +115,23 @@ def film(path, steps, rate=10, scale=2):
 
 
 def main():
+    global EMULATOR, OUT
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("scenes", nargs="*")
     ap.add_argument("--film", metavar="SCENE")
     ap.add_argument("--hats", action="store_true")
+    ap.add_argument("--hosyond", action="store_true", help="render the 320x480 touchscreen")
     ap.add_argument("--docs", action="store_true")
     ap.add_argument("--step", type=int, default=150, help="milliseconds between the frames of a film")
     ap.add_argument("--rot", type=int, default=0, help="rotation for a film")
     ap.add_argument("--no-build", action="store_true")
     args = ap.parse_args()
+    environment = "emulator-s3" if args.hosyond else "emulator"
+    if args.hosyond:
+        EMULATOR = os.path.join(ROOT, "firmware", ".pio", "build", environment, "program")
+        OUT = os.path.join(OUT, "hosyond")
     if not args.no_build:
-        build()
+        build(environment)
     os.makedirs(OUT, exist_ok=True)
     scenes = demo.scenes(NOW, upright=not args.rot % 2)
 
@@ -144,6 +151,9 @@ def main():
     if args.docs:
         with ThreadPoolExecutor() as pool:
             pictures = [p[0] for p in pool.map(lambda n: shots(0, scenes[n] + [SHOT]), DOCS)]
+        if args.hosyond:
+            poster(os.path.join(ROOT, "docs", "hosyond.png"), pictures, 4, scale=1, radius=0)
+            return
         poster(os.path.join(ROOT, "docs", "screens.png"), pictures, 6)
         film(os.path.join(ROOT, "docs", "flight.gif"), demo.flight(NOW))
         return

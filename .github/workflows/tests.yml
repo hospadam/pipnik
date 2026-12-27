@@ -39,11 +39,16 @@ jobs:
           path: ~/.platformio
           key: platformio-${{ hashFiles('firmware/platformio.ini') }}
       - run: pip install platformio
-      - run: pio run -d firmware -e c6-lcd-147
+      - run: pio run -d firmware -e c6-lcd-147 -e s3-lcd-320x480
       - name: Check what was built
         run: python3 tests/test_flasher.py Built
       - uses: actions/upload-artifact@v7
         with:
           name: firmware
           path: firmware/.pio/build/c6-lcd-147/firmware.factory.bin
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-hosyond
+          path: firmware/.pio/build/s3-lcd-320x480/firmware.factory.bin
           if-no-files-found: error

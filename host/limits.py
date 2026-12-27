@@ -1,13 +1,14 @@
 """How much of each plan has been used.
 
-Claude  A file written by statusline.py. Claude Code runs that script as its status line and
-        tells it the plan's limits.
+Claude  The newer of Claude Code’s usage cache and its status line.
 OpenAI  `codex app-server`, asked for account/rateLimits/read. Codex does its own
         authentication; this program never reads a token.
 
 Either comes out as an account for the meter: see `p` in Feeder.message.
 """
 
+from datetime import datetime
+from functools import lru_cache
 import json
 import os
 import re
@@ -58,11 +59,67 @@ def claude_windows(state):
     return [(win, label, minutes) for win, (label, minutes) in named if isinstance(win, dict)]
 
 
-def read_claude(now):
-    prov = {"n": "Claude", "c": CLAUDE_COLOR, "pl": "", "ts": 0, "w": []}
+CLAUDE_CACHE = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~"), ".claude.json")
+CLAUDE_MAX_AGE = 5 * 3600  # one short window without a fresh reading
+
+
+@lru_cache(maxsize=1)
+def cached_usage(path, modified_ns, size):
+    """Keep only normalized plan limits between polls. Claude Code's config can be large."""
+    # Let macOS select these fields so unrelated settings never enter the feeder.
+    def field(key, fmt):
+        return subprocess.check_output(
+            ["/usr/bin/plutil", "-extract", key, fmt, "-o", "-", path],
+            stderr=subprocess.DEVNULL, timeout=2)
+
+    usage = json.loads(field("cachedUsageUtilization", "json"))
+    account = field("oauthAccount.accountUuid", "raw").decode().strip()
+    if not account or usage["accountUuid"] != account:
+        return {}
+    state = {"ts": int(usage["fetchedAtMs"]) // 1000}
+    for name in ("five_hour", "seven_day"):
+        window = usage["utilization"].get(name)
+        if window is None:
+            continue
+        try:
+            used = window["utilization"]
+            if type(used) not in (float, int) or not 0 <= used <= 100:
+                continue
+            reset = datetime.fromisoformat(window["resets_at"].replace("Z", "+00:00"))
+            if reset.tzinfo is None or reset.timestamp() <= state["ts"]:
+                continue
+        except (KeyError, TypeError, AttributeError, ValueError, OverflowError):
+            continue
+        state[name] = {"used_percentage": used, "resets_at": int(reset.timestamp())}
+    return state if claude_windows(state) else {}
+
+
+def claude_state(now):
+    # Apps that run Claude Code can update the account cache without ever invoking
+    # the terminal status line. Compare observation times, not config file times.
+    try:
+        info = os.stat(CLAUDE_CACHE)
+        cached = cached_usage(CLAUDE_CACHE, info.st_mtime_ns, info.st_size)
+        if cached.get("ts", 0) > now:
+            cached = {}
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError, AttributeError, TypeError, OverflowError):
+        cached = {}
     try:
         with open(CLAUDE_STATE) as f:
             state = json.load(f)
+        if cached and cached["ts"] > max(int(state.get("ts") or 0), int(state.get("without") or 0)):
+            return cached
+        return state
+    except (OSError, ValueError, AttributeError, TypeError):
+        if cached:
+            return cached
+        raise
+
+
+def read_claude(now):
+    prov = {"n": "Claude", "c": CLAUDE_COLOR, "pl": "", "ts": 0, "w": []}
+    try:
+        state = claude_state(now)
         prov["ts"] = int(state.get("ts") or 0)
         for win, label, minutes in claude_windows(state)[:2]:  # the meter has room for two
             used = float(win.get("used_percentage") or 0)
@@ -71,7 +128,9 @@ def read_claude(now):
                 # The window has rolled over since Claude Code last reported it.
                 used, resets = 0.0, 0
             prov["w"].append({"l": label, "u": round(used, 1), "r": resets, "d": minutes})
-        if not prov["w"]:
+        if prov["w"] and now - prov["ts"] >= CLAUDE_MAX_AGE:
+            prov.update(w=[], st="open Claude Code\nto sync")
+        elif not prov["w"]:
             # It answers, but without limits: an API key, for one, has none.
             prov["st"] = "no plan limits\nreported" if state.get("without") else "open Claude Code\nto sync"
     except FileNotFoundError:

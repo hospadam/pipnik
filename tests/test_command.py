@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -39,7 +40,7 @@ class Command(Mac):
 
     def test_status(self):
         self.write(self.path(".local/state/pipnik/claude.json"), json.dumps(
-            {"five_hour": {"used_percentage": 12, "resets_at": 4e9}, "seven_day": None, "ts": 1}))
+            {"five_hour": {"used_percentage": 12, "resets_at": 4e9}, "seven_day": None, "ts": int(time.time())}))
         got = json.loads(self.pipnik("status", "--json"))
         self.assertEqual([(a["name"], a["limits"], a["note"]) for a in got["accounts"]],
                          [("Claude", [{"window": "5 HR", "used": 12.0, "resets_at": 4000000000}], None), ("OpenAI", [], "can't reach Codex")])
@@ -64,7 +65,8 @@ class Command(Mac):
         self.write(self.path(".local/state/pipnik"), "")  # a file, where a folder should be
         self.assertEqual(self.pipnik("set", "sounds", "on", status=1), "pipnik: %s: File exists\n" % self.path(".local/state/pipnik"))
         self.assertIn("Traceback", self.pipnik("set", "sounds", "on", "--verbose", status=1))
-        with mock.patch.object(pipnik, "run_forever", side_effect=OSError), mock.patch.object(sys, "argv", ["pipnik", "run"]):
+        with mock.patch.object(pipnik, "feeder_running", return_value=False), \
+                mock.patch.object(pipnik, "run_forever", side_effect=OSError), mock.patch.object(sys, "argv", ["pipnik", "run"]):
             self.assertRaises(OSError, pipnik.main)  # the feeder's log is to have all of it
 
     def test_no_answer_is_no(self):

@@ -22,6 +22,7 @@ def image(chip=F.CHIP_ID, saved=0xFF):
     data = bytearray(b"\x11" * 0x20000)
     data[0] = data[0x10000] = 0xE9
     data[12], data[13] = chip, 0
+    data[0x1000C:0x1000E] = data[12:14]
     data[SAVED_FROM:SAVED_TO] = bytes([saved]) * (SAVED_TO - SAVED_FROM)
     return bytes(data)
 
@@ -56,6 +57,18 @@ class Images(unittest.TestCase):
             with self.assertRaisesRegex(Trouble, says):
                 F.check(self.file(data))
 
+    def test_hosyond_checks_both_headers_and_uses_the_s3_rom(self):
+        data = image(chip=9)
+        self.assertEqual(F.check(self.file(data), "hosyond"), data)
+        for wrong in (image(), data[:0x10000] + image()[0x10000:]):
+            with self.assertRaisesRegex(Trouble, "another chip"):
+                F.check(self.file(wrong), "hosyond")
+        with mock.patch.object(F, "esptool", return_value=["esptool"]), mock.patch.object(
+            F.subprocess, "run", return_value=mock.Mock(returncode=0)
+        ) as run:
+            F.write("/dev/usb", data, True, target="hosyond")
+            self.assertEqual(run.call_args[0][0][1:3], ["--chip", "esp32s3"])
+
     def written(self, data, everything):
         """What ends up where."""
         args = F.pieces(data, self.tmp, everything)
@@ -82,7 +95,16 @@ class Images(unittest.TestCase):
 class Built(unittest.TestCase):
     """The firmware that was built last."""
 
-    def test_it_suits_every_board_and_leaves_what_a_meter_has_saved_alone(self):
+    def test_hosyond_image_preserves_preferences(self):
+        path = os.path.join(F.FIRMWARE, ".pio", "build", "s3-lcd-320x480", "firmware.factory.bin")
+        if not os.path.exists(path):
+            self.skipTest("no S3 build")
+        data = F.check(path, "hosyond")
+        self.assertEqual(data[3] >> 4, 4)
+        self.assertEqual(set(data[SAVED_FROM:SAVED_TO]), {0xFF})
+        self.assertEqual(struct.unpack_from("<II", data, 0x8004), (SAVED_FROM, SAVED_TO - SAVED_FROM))
+
+    def test_waveshare_image_fits_4mb_and_preserves_preferences(self):
         data = F.check(F.BUILT)
         self.assertEqual(data[3] >> 4, 2)  # it is for 4 MB of flash, which is what the maker lists
         parts = {}
@@ -96,25 +118,41 @@ class Built(unittest.TestCase):
 
 
 class Boards(unittest.TestCase):
-    def choose(self, boards, meters=(), known=(), port=None):
-        with mock.patch.object(F, "find_ports", return_value=boards), mock.patch.object(F, "known_serials", return_value=list(known)), \
-                mock.patch.object(F, "probe", side_effect=lambda path, serial, quiet: Port("1.2.3") if path in meters else None):
-            return tuple(F.choose(port))
+    def choose(self, boards, model=None, port=None):
+        meter = Port() if model is not None else None
+        if model:
+            meter.info["board"] = model
+        with mock.patch.object(F, "find_ports", return_value=boards), mock.patch.object(F, "probe", return_value=meter):
+            return F.choose(port)
 
     def test_which_one_it_is(self):
         a, b = ("/dev/a", "A"), ("/dev/b", "B")
-        self.assertEqual(self.choose([a]), ("/dev/a", "A", None))
-        self.assertEqual(self.choose([a, b], meters=["/dev/b"]), ("/dev/b", "B", "1.2.3"))
-        self.assertEqual(self.choose([a, b], known=["B", "C"]), ("/dev/b", "B", None))  # a meter that has crashed
-        self.assertEqual(self.choose([a, b], port="/dev/b"), ("/dev/b", "B", None))
-        self.assertEqual(self.choose([], port="/dev/c"), ("/dev/c", "", None))
+        self.assertEqual(self.choose([a]), F.Board(*a, None))
+        self.assertEqual(self.choose([a], "").target, "waveshare")
+        self.assertEqual(self.choose([a], "c6-lcd-147").target, "waveshare")
+        self.assertEqual(self.choose([a, b], "s3-lcd-320x480", port=b[0]), F.Board(*b, F.VERSION, "hosyond"))
+        self.assertEqual(self.choose([], port="/dev/c"), F.Board("/dev/c", "", None))
 
     def test_when_in_doubt_it_asks(self):
         with self.assertRaisesRegex(Trouble, "no board found"):
             self.choose([])
-        for known in ((), ("A", "B")):
-            with self.assertRaisesRegex(Trouble, "/dev/a, /dev/b"):
-                self.choose([("/dev/a", "A"), ("/dev/b", "B")], known=known)
+        with self.assertRaisesRegex(Trouble, "unrecognized"):
+            self.choose([("/dev/a", "A")], "unknown")
+        with self.assertRaisesRegex(Trouble, "/dev/a, /dev/b"):
+            self.choose([("/dev/a", "A"), ("/dev/b", "B")], "s3-lcd-320x480")
+
+    def test_detect_before_version_check_or_write(self):
+        board = F.Board("/dev/a", "A", F.VERSION, "hosyond")
+        with mock.patch.object(F, "borrow", return_value=None), mock.patch.object(F, "choose", return_value=board), \
+                mock.patch.object(F, "write") as write, mock.patch.object(F, "wait_for_meter", return_value=Port()):
+            with self.assertRaisesRegex(Trouble, "hosyond, not waveshare"):
+                F.flash(None, only_if_older=True, target="waveshare")
+            write.assert_not_called()
+            with tempfile.NamedTemporaryFile() as f:
+                f.write(image(9))
+                f.flush()
+                F.flash(None, path=f.name)
+            write.assert_called_once_with(board.port, image(9), everything=False, target="hosyond")
 
 
 class Flashing(unittest.TestCase):
@@ -130,7 +168,7 @@ class Flashing(unittest.TestCase):
                 mock.patch.object(F, "borrow", return_value=None), \
                 mock.patch.object(F, "choose", return_value=F.Board("/dev/a", "A", runs)), \
                 mock.patch.object(F, "wait_for_meter", return_value=Port()), \
-                mock.patch.object(F, "write", lambda port, data, everything: written.append((port, everything))):
+                mock.patch.object(F, "write", lambda port, data, everything, target: written.append((port, everything))):
             f.write(image())
             f.flush()
             return F.flash(sure, path=f.name, **how), asked, written

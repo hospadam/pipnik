@@ -191,9 +191,46 @@ class AsTheStatusLine(Folder):
 class Claude(Folder):
     def setUp(self):
         super().setUp()
+        self.cache = os.path.join(self.tmp, ".claude.json")
+        cache = mock.patch.object(L, "CLAUDE_CACHE", self.cache, create=True)
+        cache.start()
+        self.addCleanup(cache.stop)
         state = mock.patch.object(L, "CLAUDE_STATE", self.state)
         state.start()
         self.addCleanup(state.stop)
+
+    def cached(self, age=10, account="me", used=96, five=None):
+        with open(self.cache, "w") as f:
+            json.dump({"oauthAccount": {"accountUuid": "me"}, "cachedUsageUtilization": {
+                "accountUuid": account, "fetchedAtMs": (NOW - age) * 1000,
+                "utilization": {"five_hour": five, "seven_day": {
+                    "utilization": used, "resets_at": "2027-01-16T08:00:00+00:00"},
+                    "limits": [{"kind": "weekly_scoped", "percent": 100}]}}}, f)
+
+    def test_newer_account_usage_replaces_old_status_line(self):
+        self.write({"seven_day": limit(3, NOW + DAY), "ts": NOW - 4 * DAY})
+        self.cached()
+        got = L.read_claude(NOW)
+        self.assertEqual(got["ts"], NOW - 10)
+        self.assertEqual(got["w"], [{"l": "WEEK", "u": 96, "r": NOW + DAY, "d": 10080}])
+
+    def test_expired_short_window_does_not_hide_weekly_usage(self):
+        self.cached(five={"utilization": 80, "resets_at": "2027-01-15T07:00:00Z"})
+        self.assertEqual(L.read_claude(NOW)["w"][0]["u"], 96)
+
+    def test_cache_without_status_line(self):
+        self.cached()
+        self.assertEqual(L.read_claude(NOW)["w"][0]["u"], 96)
+
+    def test_ignore_older_wrong_account_or_invalid_cache(self):
+        self.write({"seven_day": WEEK, "ts": NOW - 30})
+        for options in (dict(age=60), dict(account="other"), dict(used=None), dict(used=120)):
+            self.cached(**options)
+            self.assertEqual(L.read_claude(NOW)["w"][0]["u"], 41)
+
+    def test_do_not_show_days_old_limits_as_current(self):
+        self.write({"seven_day": limit(3, NOW + DAY), "ts": NOW - 4 * DAY})
+        self.assertEqual(L.read_claude(NOW)["w"], [])
 
     def test_the_limits(self):
         self.write({"five_hour": FIVE, "seven_day": WEEK, "spend_limit": None, "ts": NOW - 5})

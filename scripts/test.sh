@@ -9,7 +9,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 pio="$ROOT/.venv/bin/pio"
 [ -x "$pio" ] || pio=pio
-(cd "$ROOT/firmware" && "$pio" run -e emulator -s 2>"$TMP/build") || {
+(cd "$ROOT/firmware" && "$pio" run -e emulator -e emulator-s3 -s 2>"$TMP/build") || {
   cat "$TMP/build"
   exit 1
 }

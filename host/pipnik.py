@@ -285,7 +285,7 @@ def install(args):
     runs_pipnik = False
     try:
         print("\nThe board")
-        runs_pipnik = flasher.flash(sure, args.port, from_source=args.build, only_if_older=True)
+        runs_pipnik = flasher.flash(sure, args.port, from_source=args.build, only_if_older=True, target=args.board)
     except Trouble as exc:
         print("  %s" % installer.sentence(exc))
     print("\nThe Mac")
@@ -306,7 +306,7 @@ def uninstall(args):
 def flash(args):
     import flasher
 
-    done = flasher.flash(asker(args.yes), args.port, args.file, args.build)
+    done = flasher.flash(asker(args.yes), args.port, args.file, args.build, target=args.board)
     return 0 if done else 1
 
 
@@ -343,6 +343,8 @@ def press(args):
 
 
 def parser():
+    from flasher import TARGETS
+
     ap = argparse.ArgumentParser(
         prog="pipnik", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Pipnik shows on your desk how much is left of your Claude and OpenAI plans,\n"
@@ -379,9 +381,13 @@ def parser():
     add("doctor", doctor, "checks that everything works, and says what to do if not")
     c = add("flash", flash, "puts the firmware on the board")
     c.add_argument("file", nargs="?", metavar="FILE.bin", help="this one, rather than the released one")
+    c.add_argument("--board", choices=TARGETS,
+                   help="board model (detected on Pipnik, otherwise waveshare)")
     c.add_argument("--build", action="store_true", help="build it from source, which takes PlatformIO")
     c.add_argument("--yes", action="store_true", help="do not ask anything")
     c = add("install", install, "puts Pipnik on this Mac, or repairs that")
+    c.add_argument("--board", choices=TARGETS,
+                   help="board model (detected on Pipnik, otherwise waveshare)")
     c.add_argument("--build", action="store_true", help="build the firmware from source, which takes PlatformIO")
     c.add_argument("--yes", action="store_true", help="do not ask anything")
     c = add("uninstall", uninstall, "takes Pipnik off this Mac")

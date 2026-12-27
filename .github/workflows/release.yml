@@ -23,6 +23,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: firmware
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware-hosyond
+          path: hosyond
       - name: Make the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,5 +39,6 @@ jobs:
           # What CHANGELOG.md says about this version.
           awk -v heading="## $version" '/^## /{ this = $0 == heading; next } this' CHANGELOG.md >notes.md
           mv firmware.factory.bin "pipnik-$version.bin"
+          mv hosyond/firmware.factory.bin "pipnik-$version-hosyond.bin"
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Pipnik $version" --notes-file notes.md \
-            "pipnik-$version.bin" docs/licences.txt
+            "pipnik-$version.bin" "pipnik-$version-hosyond.bin" docs/licences.txt

@@ -2,8 +2,7 @@
 
 The program is copied to ~/.local/share/pipnik, because macOS does not let what runs in the
 background read files under ~/Documents without a privacy prompt. A launch agent starts it at
-login. Claude Code's status line gets a look at it, which is the only way to learn the limits of
-a Claude plan; a status line that is there already keeps working.
+login. Claude Code's status line supplies usage after each answer. An existing status line keeps working.
 """
 
 import glob
@@ -261,7 +260,7 @@ def join_status_line(sure):
         print("  Claude Code's status line is set up")
         return True
     before = status_line(settings)
-    question = "Claude Code tells how much of a plan is used to nobody but its status line.\n"
+    question = "Claude Code can send usage updates to its status line after each answer.\n"
     if before and inside(before) is None:
         question += "You have one, which stays as it is. Let Pipnik listen in on it?"
     else:

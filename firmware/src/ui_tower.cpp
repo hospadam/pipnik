@@ -27,8 +27,8 @@ View viewOf(const Tower& game, int W, int H) {
   v.W = W, v.H = H;
   const bool landscape = W > H;
   v.cx = W / 2.0f;
-  v.tall = landscape ? 13 : 16;
-  v.rest = landscape ? 98 : 138;
+  v.tall = LARGE_PANEL ? 21 : landscape ? 13 : 16;
+  v.rest = LARGE_PANEL ? 152 : landscape ? 98 : 138;
   v.ground = landscape ? H - 12 : H - 30;
   v.climb = game.floors();
   if (game.phase() == Tower::Phase::Land) {
@@ -338,25 +338,25 @@ void drawTower(Gfx& g, int W, int H, const Model& m) {
   look.gazing = true;
   look.gazeX = -next.x / Tower::REACH;
   look.gazeY = -0.8f;
-  drawBuddy(g, v.cx + next.x, deck, landscape ? 25 : 30, look);
+  drawBuddy(g, v.cx + next.x, deck, LARGE_PANEL ? 42 : landscape ? 25 : 30, look);
 
   // Words.
   char line[24];
   if (phase == Phase::Title) {
-    const float y = landscape ? 38 : 66;
-    outlined(g, "TOWER", W / 2, y, landscape ? BOLD24 : BOLD18, C_TEXT, textdatum_t::baseline_center);
+    const float y = LARGE_PANEL ? 75 : landscape ? 38 : 66;
+    outlined(g, "TOWER", W / 2, y, landscape || LARGE_PANEL ? BOLD24 : BOLD18, C_TEXT, textdatum_t::baseline_center);
     if (game.best()) {
       snprintf(line, sizeof(line), "best: %u floors", (unsigned)game.best());
       outlined(g, line, W / 2, y + 22, SMALL, C_TEXT, textdatum_t::baseline_center);
     }
-    drawPlate(g, W / 2, landscape ? 68 : H - 28, "press twice to play");
+    drawPlate(g, W / 2, LARGE_PANEL ? 125 : landscape ? 68 : H - 28, LARGE_PANEL ? "double-tap to play" : "press twice to play");
     drawAgents(g, W - 5, landscape ? 18 : 17, m);
     return;
   }
   drawAgents(g, W - 5, landscape ? 18 : 17, m);
   if (phase == Phase::Over && age > Tower::REST_MS) {
     if (game.record()) drawConfetti(g, W, 0, H, m.ms);
-    const float w = 146, h = 108, x = (W - w) / 2, y = landscape ? 32 : 104;
+    const float w = 146, h = 108, x = (W - w) / 2, y = LARGE_PANEL ? (H - h) / 2 : landscape ? 32 : 104;
     roundBox(g, x, y, x + w, y + h, 14, 0x10121C);
     snprintf(line, sizeof(line), game.floors() == 1 ? "%d floor" : "%d floors", game.floors());
     text(g, line, W / 2, y + 34, BOLD18, C_TEXT, textdatum_t::baseline_center);

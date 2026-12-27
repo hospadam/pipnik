@@ -2,6 +2,7 @@
 
 ```
 Claude Code ── status line ──────────────> claude.json ─┐
+            ── local usage cache ───────────────────────┤
             ── `claude agents --json` ──────────────────┤
                                                         ├──> feeder ──── USB ───> display
 Codex CLI   ── `codex app-server`, for the limits ──────┤   (pipnik run)    one line of JSON
@@ -17,14 +18,14 @@ Codex CLI   ── `codex app-server`, for the limits ──────┤   (p
 
 ## Where the numbers come from
 
-**Claude's limits.** Claude Code tells them to nobody but its
-[status line](https://code.claude.com/docs/en/statusline): after each answer it runs a command and passes
-it details of the session, with the plan's limits among them. `host/statusline.py` is that command. It saves
-the limits, and prints the model and the limits for Claude Code to show. If you had a status line of your
-own, that runs instead, with the same details to read. The limits are only as fresh as the last answer in a
-terminal, so the display says how old they are once that is 10 minutes ago. Claude Code runs the command at
-other times too, and a session that has been idle for hours then repeats what it heard back then. So the script
-remembers what each session said last, and only something new counts.
+**Claude's limits.** Pipnik compares the timestamps of two local readings. Claude Code can save
+account-wide usage in `~/.claude.json` even when no terminal status line runs. Pipnik checks that the
+cached account matches the signed-in account and uses the five-hour and weekly percentages. A limit
+specific to one model does not represent the whole plan.
+
+Claude Code also sends limits to its [status line](https://code.claude.com/docs/en/statusline).
+`host/statusline.py` saves new readings and passes the session details to any existing status line.
+Pipnik uses the newer reading and hides percentages after five hours without an update.
 
 **OpenAI's limits.** The feeder starts [`codex app-server`](https://learn.chatgpt.com/docs/app-server)
 every 3 minutes, asks it for `account/rateLimits/read`, and stops it again. Codex gets the answer from OpenAI,
@@ -71,6 +72,7 @@ percentages go to the display over the cable, and to nobody else.
 
 | Read | For |
 |---|---|
+| `~/.claude.json` | Account IDs for a local match, usage timestamp, account-wide percentages and reset times |
 | What Claude Code passes to its status line | Limits, and the name of the model for the line itself |
 | The output of `claude agents --json` | Agents |
 | `~/.claude/sessions/*.json` | Since when an agent has been in its present state |

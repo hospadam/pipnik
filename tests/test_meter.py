@@ -1008,6 +1008,21 @@ class Pictures(Case):
             out, _ = m.proc.communicate(timeout=60)
             self.assertEqual((m.proc.returncode, out.count(b"END\n")), (0, len(SCENES)))
 
+    def test_hosyond_scenes_fill_the_rotated_panel(self):
+        program = os.path.join(FIRMWARE, ".pio", "build", "emulator-s3", "program")
+        for rotation in range(4):
+            w, h = (480, 320) if rotation & 1 else (320, 480)
+            lines = [line for scene in SCENES.values() for line in (*scene, SHOT, self.CLOSE_PAGES)]
+            data = b"".join(json.dumps(line).encode() + b"\n" for line in lines)
+            out = subprocess.check_output([program, str(rotation)], input=data, timeout=60)
+            shots = out.split(("SHOT %d %d\n" % (w, h)).encode())[1:]
+            self.assertEqual(len(shots), len(SCENES))
+            for shot in shots:
+                rows = shot.split(b"END\n")[0].splitlines()
+                self.assertEqual(len(rows), h)
+                self.assertTrue(all(len(row) == w * 4 for row in rows))
+                self.assertTrue(any(row.strip(b"0") for row in rows))
+
     def test_the_scene_of_a_page_shows_that_page(self):
         for rotation in (0, 1):  # upright there is a launch pad in front of the first one
             scenes = demo.scenes(NOW, upright=not rotation)

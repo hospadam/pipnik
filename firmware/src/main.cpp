@@ -22,10 +22,10 @@
 static Preferences prefs;
 static uint32_t frameMs = 0;  // how long the last frame took to draw and send
 
-class WaveshareBoard : public Board {
+class MeterBoard : public Board {
  public:
   void setLed(Led led) override {
-#if LED_SWAP_RED_GREEN
+#if LED_SWAP_RED_GREEN && !defined(PIPNIK_S3)
     rgbLedWrite(pins::RGB_LED, led.g, led.r, led.b);
 #else
     rgbLedWrite(pins::RGB_LED, led.r, led.g, led.b);
@@ -34,6 +34,13 @@ class WaveshareBoard : public Board {
   void save(const char* key, uint8_t value) override { prefs.putUChar(key, value); }
   Stream& mac() override { return Serial; }
   void addStatus(JsonObject hello) override {
+#ifdef PIPNIK_S3
+    hello["touch"] = touchReady();
+    hello["contacts"] = touchCount();
+    hello["board"] = "s3-lcd-320x480";
+#else
+    hello["board"] = "c6-lcd-147";
+#endif
     hello["frame"] = frameMs;
     hello["heap"] = ESP.getFreeHeap();
     hello["up"] = (uint32_t)(esp_timer_get_time() / 1000000);
@@ -41,7 +48,7 @@ class WaveshareBoard : public Board {
   }
 };
 
-static WaveshareBoard board;
+static MeterBoard board;
 static App app(board);
 
 // A quick press can come and go while a frame is being drawn, so an interrupt notes it. The
@@ -62,7 +69,15 @@ static void IRAM_ATTR onEdge() {
 static bool buttonDown() {
   const bool down = digitalRead(pins::BOOT_BTN) == LOW || pressed;
   pressed = false;
+#ifdef PIPNIK_S3
+  static bool touching = false;
+  const bool now = touchDown();
+  if (now && !touching) pressedMs = millis();
+  touching = now;
+  return down || touching;
+#else
   return down;
+#endif
 }
 
 static void readSerial() {
@@ -88,8 +103,13 @@ static void readSerial() {
 }
 
 void setup() {
+#ifdef PIPNIK_S3
+  pinMode(1, OUTPUT);
+  digitalWrite(1, HIGH);  // speaker amplifier off
+#else
   pinMode(pins::SD_CS, OUTPUT);
   digitalWrite(pins::SD_CS, HIGH);  // keep any inserted SD card off the shared bus
+#endif
   pinMode(pins::BOOT_BTN, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(pins::BOOT_BTN), onEdge, CHANGE);
   // The default 256-byte buffer silently drops the end of any longer update that arrives

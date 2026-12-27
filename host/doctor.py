@@ -103,6 +103,9 @@ def check_status_line(report, now):
     account = limits.read_claude(now)
     if account["w"]:
         report.good("limits last heard of %s" % ago(now - account["ts"]))
+    elif account["ts"] and now - account["ts"] >= limits.CLAUDE_MAX_AGE:
+        report.bad("Claude limits are stale (last update %s)" % ago(now - account["ts"]),
+                   "Open Claude Code and check /usage to refresh the limits.")
     elif os.path.exists(limits.CLAUDE_STATE):
         report.note("so far it has not had any limits to tell. Plans have them, API keys do not")
     else:

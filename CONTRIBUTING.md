@@ -121,10 +121,11 @@ Windows takes more, as its serial ports and sockets work differently.
 
 ## Other boards
 
-The pins and the display driver are in `firmware/src/board.h`, the button and the light in `main.cpp`. The
-screens are laid out for 172 × 320 pixels. On a somewhat larger display they should be a good start; on a
-smaller one, or one that is square, they would have to be drawn anew. The ESP32-C6 is slow at drawing, so others
-should not be a problem.
+The C6 and S3 share the application and USB protocol. The build selects the board driver in
+`firmware/src/board.h` and the native resolution in `geometry.h`. The S3 uses `hosyond.cpp`
+for QSPI and touch. Build both with `pio run -d firmware -e c6-lcd-147 -e s3-lcd-320x480`.
+Use `scripts/preview.py --hosyond` to preview the 320 × 480 layouts. The original 172 × 320
+layouts are the default.
 
 ## A new version
 

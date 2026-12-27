@@ -32,7 +32,8 @@ It takes a $12 board, a USB cable and one command. No soldering, no Wi-Fi, no ac
 
 - **The board:** a [Waveshare ESP32-C6-LCD-1.47](https://www.waveshare.com/esp32-c6-lcd-1.47.htm), about
   $12. Not the *Touch* one, which is a different board. If you want the rocket, take the version without
-  pin headers.
+  pin headers. The [Hosyond 3.5-inch ESP32-S3](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display)
+  (ES3C35P, ST77922, 320×480) also works with a separate firmware build. Only the Waveshare fits the case.
 - **A USB-C cable** that carries data, not only power.
 - **A Mac.** Pipnik is made on macOS 27, and nobody has tried it on others yet. Help with
   [Linux](CONTRIBUTING.md#linux-and-windows) would be welcome.
@@ -50,9 +51,25 @@ cd pipnik
 ./install.sh
 ```
 
+For the **Hosyond 3.5-inch** board, use these commands in the repository in place of the last line.
+The first build needs Python 3.10 or later and downloads the ESP32-S3 toolchain.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install platformio
+./install.sh --board hosyond
+```
+
+On the [larger screen](docs/hosyond.png), Pip gets a wider cockpit and the Today page shows daily runs by weekday.
+Use one display at a time. The Mac recognizes either after setup. On the Hosyond, tap anywhere
+for a button press, double-tap for two presses, or hold to rotate. To update the S3 from this checkout,
+run `python3 host/pipnik.py flash --board hosyond`. Once Pipnik is running it identifies the board for updates. First-time setup defaults to Waveshare,
+because USB alone cannot distinguish the models. If several boards are plugged in, give `flash` or
+`install` the specific `--port` to write to.
+
 It asks before it writes to the board, which replaces whatever is on there. It also asks before it adds
-itself to Claude Code's status line, the only place where Claude Code tells how much of your plan is used;
-a status line that you have already keeps working. From then on Pipnik starts by itself. macOS may tell you
+itself to Claude Code's status line to pick up usage after each answer.
+Your existing status line keeps working. From then on Pipnik starts by itself. macOS may tell you
 that `python3` can run in the background: that is it.
 
 ```bash
@@ -94,7 +111,7 @@ pipnik uninstall                        # removes it, but keeps Pip's level in c
 It tells nobody but the display, over the USB cable. The display has its Wi-Fi off and keeps no data of
 yours.
 
-- **Claude's limits** are what Claude Code passes to its status line after each answer.
+- **Claude's limits** come from the newer of Claude Code's local usage cache and its status line.
 - **OpenAI's limits** come from the Codex CLI, which asks OpenAI for them, signed in as you. Pipnik has it do
   that every three minutes, unless nobody has been at the Mac for two hours.
 - **What agents are up to** comes from `claude agents`, and for Codex from its session logs and the commands
