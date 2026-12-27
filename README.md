@@ -30,6 +30,26 @@ Both use USB for power and data. No soldering, Wi-Fi or separate Pipnik account 
 
 ![Twelve screens: on the pad, lift-off, four agents running, arriving at Mars, needs input, landed, usage, today, badges, Tower, the crystal ball and a party](docs/screens.png)
 
+## Pip in the Mac menu bar
+
+Click the cat in your menu bar to see **how much you have left**, when each limit resets,
+and how many agents are working. An exclamation point means an agent needs you. If Pip
+recognizes the app, you can bring it to the front with one click. You still give the answer.
+
+<p>
+  <img width="47%" src="docs/menu-overview.png" alt="Light mode with two agents working, remaining Claude and OpenAI limits, reset times and daily activity">
+  <img width="47%" src="docs/menu-pet.png" alt="Dark mode with Pip smiling and surrounded by hearts after a click">
+</p>
+
+*Sample activity in light and dark mode. Click Pip to get the purr engines going.*
+
+Pip wears the same coat and earned hats as on your display. Hover over an unlocked coat
+in **Settings** to try it on, then click to keep it. The party button sends fireworks to
+your display. Unplug the display and the menu still tracks activity on your Mac.
+
+[Build and install Pipnik Setup](mac/README.md#local-build) to get the menu app. The
+Terminal installer sets up the helper and firmware only.
+
 ## Choose a display
 
 | Board | Screen | Controls | Case |
@@ -53,6 +73,7 @@ subscription. With an API key, the other features still work.
 2. Choose whether to add Claude Code status line updates. Any existing status line keeps working.
 3. Click **Install & Connect**. When setup finishes, eject the disk image.
 
+Pipnik Setup also installs the [Mac menu bar app](#pip-in-the-mac-menu-bar) and opens it after pairing.
 The helper starts at login. Reopen setup to update the helper, pair another board or uninstall.
 Setup bundles Python and leaves the display firmware alone. It targets Apple silicon Macs running
 macOS 13 or later. The installer is currently a [local build](mac/README.md). There is no public

@@ -36,16 +36,21 @@ def identify():
 
 
 def copy_runtime():
+    replace_folder("runtime", os.path.join(installer.SHARE, "runtime"))
+
+
+def replace_folder(name, target):
     # The installer may be on a disk image or in a temporary Gatekeeper folder.
     # Test the relocated runtime before replacing an existing installation.
-    source = os.path.join(os.path.dirname(__file__), "runtime")
-    os.makedirs(installer.SHARE, exist_ok=True)
-    target = os.path.join(installer.SHARE, "runtime")
-    with tempfile.TemporaryDirectory(dir=installer.SHARE) as tmp:
+    source = os.path.join(os.path.dirname(__file__), name)
+    folder = os.path.dirname(target)
+    os.makedirs(folder, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
         staged, old = os.path.join(tmp, "new"), os.path.join(tmp, "old")
         shutil.copytree(source, staged, symlinks=True)
-        subprocess.run([os.path.join(staged, "bin", "python3"), "-IB", "-c", "import json, termios, socket, plistlib"],
-                       check=True, timeout=15)
+        if name == "runtime":
+            subprocess.run([os.path.join(staged, "bin", "python3"), "-IB", "-c",
+                            "import json, termios, socket, plistlib"], check=True, timeout=15)
         if os.path.exists(target):
             os.rename(target, old)
         try:
@@ -60,7 +65,10 @@ def setup(claude):
     # Finder does not inherit custom CLI or account directories from the shell.
     programs.recall()
     model = identify()
+    if os.path.lexists(installer.MENU) and not installer.our_menu():
+        raise device.Trouble("Move the existing Pipnik.app out of your Applications folder first.")
     copy_runtime()
+    replace_folder("Pipnik.app", installer.MENU)
     installer.copy_program()
     problem = installer.start()
     if problem:

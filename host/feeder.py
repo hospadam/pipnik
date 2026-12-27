@@ -15,8 +15,8 @@ import time
 
 import programs
 from agents import AgentWatcher
-from badges import coat_number, next_coat
-from companion import History, Settings, clock
+from badges import COATS, coat_number, next_coat
+from companion import History, Settings, clock, write_json
 from device import STATE_DIR, Finder, Lender, debug, log, started
 from focus import AWAY_AFTER, BREAK, GONE_AFTER, idle_seconds, open_agent
 from limits import ClaudeSource, CodexSource
@@ -91,6 +91,7 @@ class Feeder:
         self.next_idle_check = 0.0
         self.orders = []  # commands to send to the meter
         self.app = (None, "")  # id of the agent waiting for input, and the app it is in
+        self.menu = Menu()
         self.ear = Ear()
 
     def look_for_user(self, now):
@@ -116,7 +117,7 @@ class Feeder:
 
     def app_of(self, agent, dry_run=True):
         try:
-            return short_app_name(open_agent(agent, dry_run))
+            return open_agent(agent, dry_run) or ""
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             log("cannot find the app of %s: %s" % (agent.get("project"), exc))
             return ""
@@ -172,7 +173,7 @@ class Feeder:
             asking = status["asking"]
             if asking["id"] != self.app[0]:
                 self.app = (asking["id"], self.app_of(asking))
-            msg["q"] = dict(status["ask"], p=place.get(status["ask"]["p"], 0), o=self.app[1])
+            msg["q"] = dict(status["ask"], p=place.get(status["ask"]["p"], 0), o=short_app_name(self.app[1]))
         companion = status["companion"]
         msg["e"], msg["y"] = companion["e"], companion["y"]
         settings = self.settings.get()
@@ -184,6 +185,10 @@ class Feeder:
         if sound and settings["sounds"] and self.away < 2:
             play(sound)
         return msg
+
+    def publish_menu(self, msg, port):
+        board = port.info.get("board", "unknown") if port else None
+        self.menu.publish(msg, board, self.settings.get(), len(self.agents.history.badges), self.app[1])
 
     def handle(self, line, port):
         """Acts on a line from the meter: something that its button did, or a badge it has shown."""
@@ -207,7 +212,7 @@ class Feeder:
             port.send({"cmd": "toast", "v": "%s coat" % coat})
         elif kind == "open":
             asking = self.agents.snapshot()["asking"]
-            app = self.app_of(asking, dry_run=False) if asking else ""
+            app = short_app_name(self.app_of(asking, dry_run=False)) if asking else ""
             port.send({"cmd": "toast", "v": "opening %s" % app if app else "can't find its app"})
 
 
@@ -217,6 +222,42 @@ def trim_log():
     if stat.S_ISREG(log_file.st_mode) and log_file.st_size > LOG_LIMIT:
         os.ftruncate(2, 0)
         os.lseek(2, 0, os.SEEK_SET)
+
+
+class Menu:
+    """Share a small local snapshot without project names, prompts, paths or USB identifiers."""
+
+    def __init__(self):
+        self.previous = None
+        self.updated = 0
+        self.failed = False
+
+    def publish(self, msg, board, settings, badges, app):
+        providers = []
+        for p in msg["p"]:
+            providers.append(dict(name=p["n"], fetched=p["ts"], status=p.get("st", "").replace("\n", " "),
+                                  active=p["a"], windows=[
+                                      dict(label=w["l"], used=w["u"], reset=w["r"]) for w in p["w"]]))
+        data = dict(board=board, providers=providers, waiting="q" in msg, app=app if "q" in msg else "",
+                    runs=msg["y"]["f"], minutes=msg["y"]["w"], streak=msg["y"]["s"],
+                    level=msg.get("b", {}).get("l"), progress=msg.get("b", {}).get("x"),
+                    hat=msg.get("b", {}).get("h"),
+                    coats=[name for name, needed in COATS if needed <= badges],
+                    preferences={k: settings[k] for k in Settings.DEFAULTS})
+        if data == self.previous and 0 <= msg["t"] - self.updated < SEND_INTERVAL:
+            return
+        try:
+            write_json(os.path.join(STATE_DIR, "menu.json"), dict(data, updated=msg["t"]))
+        except OSError as exc:
+            if not self.failed:
+                self.failed = True
+                try:
+                    log("cannot update the menu: %s" % exc.strerror)
+                except OSError:
+                    pass  # the log may be on the same full disk
+            return
+        self.failed = False
+        self.previous, self.updated = data, msg["t"]
 
 
 def run_forever(explicit_port=None):
@@ -271,6 +312,7 @@ def run_forever(explicit_port=None):
                 log("lost the display: %s" % exc)
                 port.close()
                 port = None
+        feeder.publish_menu(msg, port)
         # Sleep for a second, or until an agent changes state, the button is pressed or
         # someone wants the meter.
         wake = feeder.agents.wake

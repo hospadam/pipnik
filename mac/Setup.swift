@@ -49,7 +49,7 @@ private struct SetupView: View {
                     .resizable().frame(width: 86, height: 86)
                 Text(result == nil ? "Connect your Pipnik" : "All done")
                     .font(.system(size: 26, weight: .bold, design: .rounded))
-                Text(result ?? "Plug in your Pipnik display with a USB data cable. The Mac helper starts at login and sends usage and agent activity over USB.")
+                Text(result ?? "Plug in your Pipnik display with a USB data cable. Pipnik lives in your menu bar. Its helper starts at login and sends usage and agent activity over USB.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 if result == nil {
@@ -100,7 +100,17 @@ private struct SetupView: View {
             defer { busy = false }
             do {
                 let (ok, message) = try await Setup.run(args)
-                if ok { result = message } else { error = message }
+                guard ok else { error = message; return }
+                let menu = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Applications/Pipnik.app")
+                for app in NSRunningApplication.runningApplications(withBundleIdentifier: "local.pipnik.menu")
+                    where app.bundleURL?.path == menu.path {
+                    app.terminate()
+                    for _ in 0..<20 where !app.isTerminated { try await Task.sleep(for: .milliseconds(100)) }
+                }
+                if args.first == "install" {
+                    try await NSWorkspace.shared.openApplication(at: menu, configuration: .init())
+                }
+                result = message
             } catch {
                 self.error = error.localizedDescription
             }

@@ -250,8 +250,11 @@ class Installing(Mac):
     def test_what_was_achieved_stays_unless_told_otherwise(self):
         history = self.path(".local/state/pipnik/history.json")
         self.write(history, "{}")
+        menu = self.path(".local/state/pipnik/menu.json")
+        self.write(menu, "{}")
         self.assertIn("rm -r ~/.local/state/pipnik", self.pipnik("uninstall"))
         self.assertTrue(os.path.exists(history))
+        self.assertFalse(os.path.exists(menu))
         self.pipnik("uninstall", "--everything")
         self.assertFalse(os.path.exists(os.path.dirname(history)))
 
