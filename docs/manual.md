@@ -122,6 +122,8 @@ The other button, RESET, starts the display again. It does no harm.
 
 ## The light
 
+The status light is on the Waveshare board.
+
 | Light | What it means |
 |---|---|
 | Blinking blue | An agent is waiting for you; twice as fast once that has been so for three minutes |

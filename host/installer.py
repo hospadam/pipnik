@@ -277,7 +277,7 @@ def join_status_line(sure):
             return True
         except (OSError, ValueError) as exc:
             print("  Cannot change %s: %s" % (tilde(path), reason(exc)))
-    print("  Without that, the display cannot show the limits of a Claude plan. To do it by hand, put this in\n"
+    print("  Pipnik can still use Claude Code’s local usage cache. To do it by hand, put this in\n"
           "  %s:\n  \"statusLine\": %s" % (tilde(path), json.dumps(with_ours(settings)["statusLine"])))
     return False
 

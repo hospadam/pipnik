@@ -54,7 +54,10 @@ sys.exit(s.main(sys.argv[1:]))
             return subprocess.check_output([RES / "runtime/bin/python3", "-EsB", "-c", script, *args],
                                            cwd=RES, env=env, timeout=30, text=True)
 
+        env["CLAUDE_CONFIG_DIR"] = self.path("custom")
+        self.settings = self.path("custom/settings.json")
         self.assertIn("paired", run("install"))
+        del env["CLAUDE_CONFIG_DIR"]
         self.assertFalse(os.path.exists(self.settings))
         self.assertIn("paired", run("install", "claude"))
         runtime = self.path(".local/share/pipnik/runtime/bin/python3")
@@ -65,6 +68,7 @@ sys.exit(s.main(sys.argv[1:]))
         self.assertIn(b"pipnik ", result)
         self.assertIn("removed", run("remove"))
         self.assertFalse(os.path.exists(runtime))
+        self.assertNotIn("statusline.py", self.read(self.settings))
 
 
 if __name__ == "__main__":

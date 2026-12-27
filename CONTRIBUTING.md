@@ -18,7 +18,8 @@ Pipnik is a hobby project, so answers may take a few days. All of this is welcom
 | `firmware/src/` | What runs on the board. [How it is divided up](docs/how-it-works.md#the-firmware) |
 | `firmware/sim/` | The emulator, which runs the same code on the Mac |
 | `host/` | What runs on the Mac, `pipnik.py` first of all |
-| `tests/` | Tests for both |
+| `mac/` | [Finder setup app and local disk image build](mac/README.md) |
+| `tests/` | Tests for the displays, Mac helper and installer |
 | `scripts/` | `test.sh` runs all of them, `preview.py` draws the screens, `codex.py` checks what Pipnik makes of Codex |
 | `case/` | The rocket, its design and the guide to building it |
 | `web/` | [The web page](https://hospadam.github.io/pipnik/), in which the firmware runs as WebAssembly |

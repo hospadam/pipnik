@@ -43,6 +43,9 @@ def runtime():
     lib = Path("lib/python3.13")
     shutil.copytree(PYTHON / lib, dest / lib, ignore=shutil.ignore_patterns(
         "__pycache__", "site-packages", "config-*", "ensurepip", "idlelib", "tkinter", "_tkinter.*", "turtledemo"))
+    # uv expands the build machine's absolute prefix in Python's compiler settings.
+    for config in (dest / lib).glob("_sysconfigdata*.py"):
+        config.write_text(config.read_text().replace(str(PYTHON.resolve()), "/usr/local"))
     for module in dest.rglob("*.so"):
         sign(module)
     sign(dest / "bin/python3")
@@ -70,6 +73,11 @@ def build():
     runtime()
     sign(APP)
     run("codesign", "--verify", "--deep", "--strict", APP)
+    for path in APP.rglob("*"):
+        if path.is_file():
+            data = path.read_bytes()
+            if any(os.fsencode(prefix) in data for prefix in (Path.home(), ROOT)):
+                raise ValueError(f"Local build path in {path.relative_to(APP)}")
     image = OUT / "Pipnik Setup.dmg"
     run("hdiutil", "create", "-volname", "Pipnik Setup", "-srcfolder", APP.parent, "-format", "UDZO", "-ov", image)
     if IDENTITY != "-":

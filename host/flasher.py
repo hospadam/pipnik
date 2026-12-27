@@ -162,12 +162,16 @@ def choose(explicit_port=None):
     if not port:
         return Board(path, serial, None)
     port.close()
+    return Board(path, serial, port.info.get("fw") or "?", board_target(port.info))
+
+
+def board_target(info):
     # The original Waveshare release predates the board field.
-    model = port.info.get("board", "c6-lcd-147")
+    model = info.get("board", "c6-lcd-147")
     for name, profile in TARGETS.items():
         if profile.environment == model:
-            return Board(path, serial, port.info.get("fw") or "?", name)
-    raise Trouble("unrecognized Pipnik board at %s" % path)
+            return name
+    raise Trouble("unrecognized Pipnik board")
 
 
 def wait_for_meter(serial, seconds=12):

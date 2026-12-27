@@ -9,6 +9,7 @@ import tempfile
 import time
 
 import device
+import flasher
 import installer
 import programs
 
@@ -28,7 +29,7 @@ def identify():
         if not meter:
             raise device.Trouble("The display didn’t answer. Check the cable and make sure it has Pipnik firmware.")
         meter.close()
-        return "Hosyond" if meter.info.get("board") == "s3-lcd-320x480" else "Waveshare"
+        return flasher.board_target(meter.info).capitalize()
     finally:
         if loan:
             loan.close()
@@ -56,6 +57,8 @@ def copy_runtime():
 
 
 def setup(claude):
+    # Finder does not inherit custom CLI or account directories from the shell.
+    programs.recall()
     model = identify()
     copy_runtime()
     installer.copy_program()

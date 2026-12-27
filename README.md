@@ -22,67 +22,76 @@ rocket, flown by a robot cat called Pip.
 - **Pip keeps you company.** It gains levels, hats and badges as your agents finish their work, tells you
   what got done while you were away, and has a game and a crystal ball for while you wait.
 
-It takes a $12 board, a USB cable and one command. No soldering, no Wi-Fi, no account, no API key.
+Choose a small display for the printed rocket or a larger touchscreen for your desk.
+Both use USB for power and data. No soldering, Wi-Fi or separate Pipnik account needed.
 
 <br clear="right">
 
 ![Twelve screens: on the pad, lift-off, four agents running, arriving at Mars, needs input, landed, usage, today, badges, Tower, the crystal ball and a party](docs/screens.png)
 
-## What you need
+## Choose a display
 
-- **The board:** a [Waveshare ESP32-C6-LCD-1.47](https://www.waveshare.com/esp32-c6-lcd-1.47.htm), about
-  $12. Not the *Touch* one, which is a different board. If you want the rocket, take the version without
-  pin headers. The [Hosyond 3.5-inch ESP32-S3](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display)
-  (ES3C35P, ST77922, 320×480) also works with a separate firmware build. Only the Waveshare fits the case.
-- **A USB-C cable** that carries data, not only power.
-- **A Mac.** Pipnik is made on macOS 27, and nobody has tried it on others yet. Help with
-  [Linux](CONTRIBUTING.md#linux-and-windows) would be welcome.
-- **[Claude Code](https://code.claude.com/docs) 2.1.145 or later, or the
-  [Codex CLI](https://learn.chatgpt.com/docs/codex/cli), or both,** signed in with a plan. With an API key
-  there are no limits to show; the rest works.
+| Board | Screen | Controls | Case |
+|---|---|---|---|
+| [Waveshare ESP32-C6-LCD-1.47](https://www.waveshare.com/esp32-c6-lcd-1.47.htm) | 172 × 320 | BOOT button | Fits the printed rocket without pin headers |
+| [Hosyond ESP32-S3 ES3C35P](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display) | 320 × 480 | Capacitive touch | Standalone |
+
+Choose the standard Waveshare. Its *Touch* variant has different hardware. For the Hosyond,
+check for the ES3C35P board and ST77922 controller. [See the larger cockpit and Today page](docs/hosyond.png).
 
 ## Set it up
 
-### If your display already runs Pipnik
+For live activity, connect one display with a USB-C **data** cable and run the Pipnik helper on
+each Mac you use. Sign in to [Claude Code](https://code.claude.com/docs) 2.1.145 or later,
+the [Codex CLI](https://learn.chatgpt.com/docs/codex/cli), or both. Plan limits require a
+subscription. With an API key, the other features still work.
 
-On an Apple silicon Mac running macOS 13 or later, open the local **Pipnik Setup.dmg** and
-double-click **Pipnik Setup**. Connect one display with a USB data cable and click **Install & Connect**.
-The helper starts at login. Run setup once on each Mac you want to use. No Terminal or separate
-Python installation is needed. [Build the local installer](mac/README.md).
+### If you have Pipnik Setup and a preflashed display
 
-On USB power alone, Pip shows **Offline** and offers a game of Tower. Live usage and activity
-return automatically when the Mac helper connects.
+1. Plug in the display. Open **Pipnik Setup.dmg** and double-click **Pipnik Setup**.
+2. Choose whether to add Claude Code status line updates. Any existing status line keeps working.
+3. Click **Install & Connect**. When setup finishes, eject the disk image.
 
-### If your display needs firmware
+The helper starts at login. Reopen setup to update the helper, pair another board or uninstall.
+Setup bundles Python and leaves the display firmware alone. It targets Apple silicon Macs running
+macOS 13 or later. The installer is currently a [local build](mac/README.md). There is no public
+DMG download yet.
 
-Plug in the board, and then:
+### If you have a factory board or are installing from GitHub
+
+To build the current firmware, use Python 3.10 or later and run these commands in Terminal.
+The first build downloads the board toolchain.
 
 ```bash
 git clone https://github.com/hospadam/pipnik.git
 cd pipnik
-./install.sh
-```
-
-For the **Hosyond 3.5-inch** board, use these commands in the repository in place of the last line.
-The first build needs Python 3.10 or later and downloads the ESP32-S3 toolchain.
-
-```bash
 python3 -m venv .venv
 .venv/bin/pip install platformio
-./install.sh --board hosyond
 ```
 
-On the [larger screen](docs/hosyond.png), Pip gets a wider cockpit and the Today page shows daily runs by weekday.
-Use one display at a time. The Mac recognizes either after setup. On the Hosyond, tap anywhere
-for a button press, double-tap for two presses, or hold to rotate. To update the S3 from this checkout,
-run `python3 host/pipnik.py flash --board hosyond`. Once Pipnik is running it identifies the board for updates. First-time setup defaults to Waveshare,
-because USB alone cannot distinguish the models. If several boards are plugged in, give `flash` or
-`install` the specific `--port` to write to.
+Connect one board and run **one** command for your model. Confirming the first flash replaces
+the factory demo. USB alone cannot identify the display on a fresh board.
 
-It asks before it writes to the board, which replaces whatever is on there. It also asks before it adds
-itself to Claude Code's status line to pick up usage after each answer.
-Your existing status line keeps working. From then on Pipnik starts by itself. macOS may tell you
-that `python3` can run in the background: that is it.
+| Board | Install the Mac helper and firmware |
+|---|---|
+| Waveshare | `./install.sh --board waveshare --build` |
+| Hosyond | `./install.sh --board hosyond --build` |
+
+For the original Waveshare release, `./install.sh` alone downloads the released firmware.
+The offline screen requires the newer firmware built from this checkout.
+
+**Updating an existing display?** The helper recognizes both models once they run Pipnik.
+If the installed firmware has the same version number, setup skips flashing. To get the latest
+screen changes, run `python3 host/pipnik.py flash --build` from the repository after the
+PlatformIO setup above. This keeps the display's saved settings.
+
+### On USB power alone
+
+Pip shows **Offline** at startup or after 45 seconds without updates. Tap the Hosyond screen
+or press the Waveshare button to play Tower. The clock appears after the Mac first sets it.
+Live pages return automatically when the helper reconnects.
+
+### Check the connection
 
 ```bash
 pipnik demo tour     # everything that the display can do, in a minute
@@ -97,13 +106,15 @@ there.
 
 ## Using it
 
-| The button | |
+Tap anywhere on the Hosyond screen or press BOOT on the Waveshare.
+
+| Control | Action |
 |---|---|
 | Press | The next page: usage, today, badges, Tower, crystal ball. On NEEDS INPUT, the agent's app |
 | Press twice | Brightness |
 | Hold | Turn the picture |
 
-| The light | |
+| Waveshare light | Meaning |
 |---|---|
 | Blinks blue | An agent needs you |
 | Flickers orange | Agents are running |

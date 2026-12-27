@@ -207,6 +207,21 @@ class Claude(Folder):
                     "utilization": used, "resets_at": "2027-01-16T08:00:00+00:00"},
                     "limits": [{"kind": "weekly_scoped", "percent": 100}]}}}, f)
 
+    def test_missing_cache_key_is_checked_once_per_revision(self):
+        self.cached()
+        with mock.patch.object(L.subprocess, "check_output", side_effect=L.subprocess.CalledProcessError(1, "plutil")) as read:
+            L.read_claude(NOW)
+            L.read_claude(NOW + 1)
+            self.assertEqual(read.call_count, 1)
+
+    def test_background_usage_refresh(self):
+        self.cached()
+        source = L.ClaudeSource()
+        with mock.patch.object(L.time, "time", return_value=NOW):
+            source.maybe_poll()
+            source.thread.join(5)
+        self.assertEqual(source.snapshot()["w"][0]["u"], 96)
+
     def test_newer_account_usage_replaces_old_status_line(self):
         self.write({"seven_day": limit(3, NOW + DAY), "ts": NOW - 4 * DAY})
         self.cached()

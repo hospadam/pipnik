@@ -19,7 +19,7 @@ from badges import coat_number, next_coat
 from companion import History, Settings, clock
 from device import STATE_DIR, Finder, Lender, debug, log, started
 from focus import AWAY_AFTER, BREAK, GONE_AFTER, idle_seconds, open_agent
-from limits import CodexSource, read_claude
+from limits import ClaudeSource, CodexSource
 from pace import Pace
 from sounds import Ear, play
 
@@ -78,6 +78,7 @@ class Feeder:
     """Gathers everything the meter shows, and does what its button asks for."""
 
     def __init__(self):
+        self.claude = ClaudeSource()
         self.codex = CodexSource()
         self.agents = AgentWatcher(log, History(HISTORY))
         self.settings = Settings(SETTINGS)
@@ -126,6 +127,8 @@ class Feeder:
         agents = [running + ready for running, ready in zip(status["running"], status["ready"])]
         self.shown = self.accounts.shown(choice, agents)
         self.agents.wanted = CHOICES.get(choice, [CLAUDE, OPENAI])
+        if CLAUDE in self.shown:
+            self.claude.maybe_poll()
         if OPENAI in self.shown and self.away < 2:  # or Codex would ask OpenAI all night, for nobody
             self.codex.maybe_poll()
 
@@ -157,7 +160,7 @@ class Feeder:
         status = self.agents.snapshot()
         providers = []
         for i in self.shown:
-            prov = read_claude(int(now)) if i == CLAUDE else self.codex.snapshot()
+            prov = self.claude.snapshot() if i == CLAUDE else self.codex.snapshot()
             providers.append(dict(prov, a=status["running"][i], f=status["ready"][i]))
         self.pace.annotate(providers, now)
         place = {i: n for n, i in enumerate(self.shown)}

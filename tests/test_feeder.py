@@ -44,12 +44,13 @@ class Case(unittest.TestCase):
         self.used = {"claude", "codex"}
         self.sent, self.played, self.opened = [], [], []
         self.change(F, **{name: os.path.join(tmp.name, name) for name in ("HISTORY", "SETTINGS", "PACE")})
-        self.change(F, read_claude=lambda now: dict(CLAUDE), play=self.played.append, idle_seconds=lambda: 0,
+        self.change(F, play=self.played.append, idle_seconds=lambda: 0,
                     open_agent=lambda agent, dry: self.opened.append((agent["id"], dry)) or "T3 Code (Nightly)")
         self.change(F.programs, used=self.used.__contains__)
         self.feeder = F.Feeder()
         self.claude, self.codex = Source(), Source()
         self.feeder.agents.sources = [("claude", self.claude), ("codex", self.codex)]
+        self.feeder.claude = SimpleNamespace(snapshot=lambda: dict(CLAUDE), maybe_poll=mock.Mock())
         self.feeder.codex = SimpleNamespace(snapshot=lambda: dict(OPENAI), maybe_poll=mock.Mock())
         self.history = self.feeder.agents.history
 

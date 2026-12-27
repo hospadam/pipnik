@@ -66,6 +66,16 @@ CLAUDE_MAX_AGE = 5 * 3600  # one short window without a fresh reading
 @lru_cache(maxsize=1)
 def cached_usage(path, modified_ns, size):
     """Keep only normalized plan limits between polls. Claude Code's config can be large."""
+    try:
+        return extract_usage(path)
+    except subprocess.CalledProcessError:
+        return {}  # Optional keys are absent on older installations.
+    except (KeyError, ValueError, AttributeError, TypeError, OverflowError):
+        report_cache_failure("unrecognized format")
+        return {}
+
+
+def extract_usage(path):
     # Let macOS select these fields so unrelated settings never enter the feeder.
     def field(key, fmt):
         return subprocess.check_output(
@@ -94,6 +104,11 @@ def cached_usage(path, modified_ns, size):
     return state if claude_windows(state) else {}
 
 
+@lru_cache(maxsize=8)
+def report_cache_failure(reason):
+    log("Cannot read Claude usage cache (%s)" % reason)
+
+
 def claude_state(now):
     # Apps that run Claude Code can update the account cache without ever invoking
     # the terminal status line. Compare observation times, not config file times.
@@ -102,7 +117,10 @@ def claude_state(now):
         cached = cached_usage(CLAUDE_CACHE, info.st_mtime_ns, info.st_size)
         if cached.get("ts", 0) > now:
             cached = {}
-    except (OSError, subprocess.SubprocessError, KeyError, ValueError, AttributeError, TypeError, OverflowError):
+    except FileNotFoundError:
+        cached = {}
+    except (OSError, subprocess.SubprocessError) as exc:
+        report_cache_failure(type(exc).__name__)
         cached = {}
     try:
         with open(CLAUDE_STATE) as f:
@@ -294,13 +312,13 @@ def in_short(exc):
     return text[:160].rstrip(" ;:,") or type(exc).__name__
 
 
-class CodexSource:
-    """Polls Codex in a background thread and keeps the latest result."""
+class PlanSource:
+    """Keep slow provider checks out of the USB loop."""
 
-    def __init__(self, interval=CODEX_INTERVAL):
+    def __init__(self, name, color, interval):
         self.interval = interval
         self.lock = threading.Lock()
-        self.result = {"n": "OpenAI", "c": OPENAI_COLOR, "pl": "", "ts": 0, "w": [], "st": "checking..."}
+        self.result = {"n": name, "c": color, "pl": "", "ts": 0, "w": [], "st": "checking..."}
         self.next_poll = 0.0
         self.thread = None
         self.trouble = None  # what the last check failed with, if it did
@@ -315,6 +333,21 @@ class CodexSource:
         self.next_poll = time.time() + self.interval
         self.thread = threading.Thread(target=self.poll, daemon=True)
         self.thread.start()
+
+
+class ClaudeSource(PlanSource):
+    def __init__(self):
+        super().__init__("Claude", CLAUDE_COLOR, 2)
+
+    def poll(self):
+        prov = read_claude(int(time.time()))
+        with self.lock:
+            self.result = prov
+
+
+class CodexSource(PlanSource):
+    def __init__(self, interval=CODEX_INTERVAL):
+        super().__init__("OpenAI", OPENAI_COLOR, interval)
 
     def poll(self):
         binary = programs.find("codex")
