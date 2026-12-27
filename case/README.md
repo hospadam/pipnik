@@ -1,5 +1,7 @@
 # Build the rocket
 
+This case fits the Waveshare C6. For the 3.5-inch Hosyond S3, see [Pipnik Solo](terminal/solo/README.md).
+
 ![Three finished rockets in the dark. The cloud under the first is off, under the second it glows orange, under the third blue](guide/trio.jpg)
 
 *Nothing is running, agents are working, one of them needs you.*
@@ -18,7 +20,7 @@ presses its button.
 
 ## What you need
 
-- **The board without pin headers**, [as in the README](../README.md#what-you-need). The pins that are
+- **The board without pin headers**, [as in the README](../README.md#choose-a-display). The pins that are
   soldered to the -M version are in the way.
 - **A printer** with a bed of 180 × 180 mm or more, a 0.4 mm nozzle, and PLA in white, in red and in
   black, or whatever colours you like.
