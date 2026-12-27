@@ -10,8 +10,9 @@ printed this version of the [rocket](case/README.md) yet. The display works with
 
 <img align="right" width="215" src="docs/flight.gif" alt="A rocket on its pad takes off when an agent starts, gets a deck for each project, stops everything to say that one needs input, passes the Moon, and lands again">
 
-Pipnik is a USB display for people who work with Claude Code and Codex. Its screen is the cockpit of a
-rocket, flown by a robot cat called Pip.
+Pipnik lives in your Mac menu bar and works with Claude Code and Codex.
+[Start on your Mac](#set-it-up) without any hardware, or add a USB display to see a
+rocket cockpit flown by Pip, a robot cat.
 
 - **Your plans are the fuel.** Every limit, in percent, with the time until it resets. If you are going to
   run out before that, it says when.
@@ -22,7 +23,7 @@ rocket, flown by a robot cat called Pip.
 - **Pip keeps you company.** It gains levels, hats and badges as your agents finish their work, tells you
   what got done while you were away, and has a game and a crystal ball for while you wait.
 
-Use either display on its own or print a [rocket](case/README.md) for the small board or a
+If you add a screen, use either display on its own or print a [rocket](case/README.md) for the small board or a
 [Solo desk stand](case/terminal/solo/README.md) for the larger touchscreen.
 Both use USB for power and data. No soldering, Wi-Fi or separate Pipnik account needed.
 
@@ -62,24 +63,28 @@ check for the ES3C35P board and ST77922 controller. [See the larger cockpit and 
 
 ## Set it up
 
-For live activity, connect one display with a USB-C **data** cable and run the Pipnik helper on
-each Mac you use. Sign in to [Claude Code](https://code.claude.com/docs) 2.1.145 or later,
+Run Pipnik on each Mac you use. Sign in to [Claude Code](https://code.claude.com/docs) 2.1.145 or later,
 the [Codex CLI](https://learn.chatgpt.com/docs/codex/cli), or both. Plan limits require a
 subscription. With an API key, the other features still work.
 
-### If you have Pipnik Setup and a preflashed display
+### Start with Pipnik Setup
 
-1. Plug in the display. Open **Pipnik Setup.dmg** and double-click **Pipnik Setup**.
-2. Choose whether to add Claude Code status line updates. Any existing status line keeps working.
-3. Click **Install & Connect**. When setup finishes, eject the disk image.
+1. Open **Pipnik Setup.dmg** and double-click **Pipnik Setup**.
+2. Choose **Mac only** for the menu bar app. To pair a display running Pipnik, plug it in
+   with a USB-C **data** cable and choose **Mac + display**.
+3. Click **Continue** to see which coding tools Pip found. Claude Code status line updates
+   are optional and preserve an existing command.
+4. Click **Install on Mac** or **Install & Connect**. Look for the cat in your menu bar.
 
-Pipnik Setup also installs the [Mac menu bar app](#pip-in-the-mac-menu-bar) and opens it after pairing.
-The helper starts at login. Reopen setup to update the helper, pair another board or uninstall.
+The helper starts at login. To reopen the menu app automatically too, turn on
+**Settings → Open menu app at login**. Run Setup again to switch modes, update or uninstall.
+Your preferences and progress carry over.
+
 Setup bundles Python and leaves the display firmware alone. It targets Apple silicon Macs running
 macOS 13 or later. The installer is currently a [local build](mac/README.md). There is no public
 DMG download yet.
 
-### If you have a factory board or are installing from GitHub
+### Flash a factory board from GitHub
 
 To build the current firmware, use Python 3.10 or later and run these commands in Terminal.
 The first build downloads the board toolchain.

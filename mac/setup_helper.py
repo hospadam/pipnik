@@ -1,6 +1,7 @@
-"""Per-user installation for a display that already has Pipnik firmware."""
+"""Per-user installation with or without a Pipnik display."""
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -61,16 +62,28 @@ def replace_folder(name, target):
             raise
 
 
-def setup(claude):
+def available(name):
+    path = programs.find(name)
+    return bool(path and shutil.which(path))
+
+
+def inspect_mac():
+    """Report availability only. Never open a USB device or check credentials."""
+    env = programs.recall()
+    mode = None if env is None else env.get("PIPNIK_MAC_ONLY") == "1"
+    return dict(macOnly=mode, claude=available("claude"), codex=available("codex"))
+
+
+def setup(claude, mac_only=False):
     # Finder does not inherit custom CLI or account directories from the shell.
     programs.recall()
-    model = identify()
+    model = None if mac_only else identify()
     if os.path.lexists(installer.MENU) and not installer.our_menu():
         raise device.Trouble("Move the existing Pipnik.app out of your Applications folder first.")
     copy_runtime()
     replace_folder("Pipnik.app", installer.MENU)
     installer.copy_program()
-    problem = installer.start()
+    problem = installer.start(mac_only=mac_only)
     if problem:
         raise device.Trouble("Couldn’t start Pipnik at login. Check Login Items in System Settings and retry.")
     for _ in range(50):
@@ -79,10 +92,10 @@ def setup(claude):
         time.sleep(0.2)
     else:
         raise device.Trouble("The helper hasn’t started. Allow Pipnik in System Settings → General → Login Items, then retry.")
-    message = "Your %s is paired. Pipnik starts automatically when you log in." % model
+    message = "Mac-only mode is on." if mac_only else "Your %s is paired." % model
     if claude and not installer.join_status_line(lambda *_: True):
         message += " Claude’s status line could not be updated. Check Claude Code settings."
-    if not any(programs.find(name) for name in ("claude", "codex")):
+    if not any(available(name) for name in ("claude", "codex")):
         message += " Install and sign in to Claude Code or Codex to see usage."
     return message
 
@@ -90,11 +103,13 @@ def setup(claude):
 def main(args):
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            if args == ["remove"]:
+            if args == ["inspect"]:
+                message = json.dumps(inspect_mac())
+            elif args == ["remove"]:
                 installer.uninstall()
                 message = "Pipnik has been removed. Your settings and achievements are saved."
-            elif args in (["install"], ["install", "claude"]):
-                message = setup("claude" in args)
+            elif args in (["install"], ["install", "claude"], ["mac"], ["mac", "claude"]):
+                message = setup("claude" in args, mac_only=args[0] == "mac")
             else:
                 raise device.Trouble("Unknown setup action.")
         print(message)

@@ -1,4 +1,5 @@
 """Exercise the Finder installer without accessing the user's board or login items."""
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -46,7 +47,10 @@ class Bundle(Mac):
         script = """
 import setup_helper as s, sys, os, shutil
 assert shutil.which("launchctl") == os.environ["HOME"] + "/bin/launchctl"
-s.identify = lambda: "Hosyond"
+def identify():
+    assert sys.argv[1] == "install", "unexpected USB probe"
+    return "Hosyond"
+s.identify = identify
 s.device.feeder_running = lambda: True
 sys.exit(s.main(sys.argv[1:]))
 """
@@ -56,7 +60,25 @@ sys.exit(s.main(sys.argv[1:]))
 
         env["CLAUDE_CONFIG_DIR"] = self.path("custom")
         self.settings = self.path("custom/settings.json")
+        first = json.loads(run("inspect"))
+        self.assertIsNone(first["macOnly"])
+        self.assertTrue(first["claude"] and first["codex"])
+        env["CLAUDE_BIN"] = self.path("missing")
+        self.assertFalse(json.loads(run("inspect"))["claude"])
+        del env["CLAUDE_BIN"]
+        self.assertIn("Mac-only", run("mac"))
+        plist_path = self.path("Library/LaunchAgents/local.pipnik.feeder.plist")
+        with open(plist_path, "rb") as plist:
+            self.assertEqual(plistlib.load(plist)["EnvironmentVariables"]["PIPNIK_MAC_ONLY"], "1")
+        self.assertTrue(json.loads(run("inspect"))["macOnly"])
+        self.assertFalse(os.path.exists(self.settings))
+        history = self.path(".local/state/pipnik/history.json")
+        self.write(history, '{"total": 42}')
         self.assertIn("paired", run("install"))
+        self.assertFalse(json.loads(run("inspect"))["macOnly"])
+        self.assertEqual(self.read(history), '{"total": 42}')
+        with open(plist_path, "rb") as plist:
+            self.assertNotIn("PIPNIK_MAC_ONLY", plistlib.load(plist)["EnvironmentVariables"])
         menu = self.path("Applications/Pipnik.app/Contents/MacOS/Pipnik")
         self.assertTrue(os.access(menu, os.X_OK))
         del env["CLAUDE_CONFIG_DIR"]

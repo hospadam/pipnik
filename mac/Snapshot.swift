@@ -24,6 +24,7 @@ struct Snapshot: Decodable, Equatable {
     }
     let updated: TimeInterval
     let board: String?
+    let macOnly: Bool?
     let waiting: Bool
     let app: String?
     let level, progress, hat: Int?
@@ -32,7 +33,9 @@ struct Snapshot: Decodable, Equatable {
     let preferences: Preferences
     let coats: [String]
     var active: Int { providers.reduce(0) { $0 + $1.active } }
+    var needsDisplay: Bool { board == nil && macOnly != true }
     var device: String {
+        if macOnly == true { return "On this Mac" }
         switch board {
         case "s3-lcd-320x480": return "Hosyond S3"
         case "c6-lcd-147": return "Waveshare C6"

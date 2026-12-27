@@ -110,14 +110,14 @@ struct Dashboard: View {
                         }
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .background(.primary.opacity(0.048), in: RoundedRectangle(cornerRadius: 13))
-                        if state.board == nil {
+                        if state.needsDisplay {
                             Text("Connect your display by USB. Mac tracking is still on.")
                                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }.padding(18)
                 }
             } else {
-                Text("Open Pipnik Setup and connect your display to install or restart the Mac helper.")
+                Text("Open Pipnik Setup to install or restart the Mac helper.")
                     .fixedSize(horizontal: false, vertical: true).padding(20)
             }
             if let error = meter.error {
@@ -130,9 +130,11 @@ struct Dashboard: View {
                 }.disabled(state == nil)
                 if meter.busy { ProgressView().controlSize(.small) }
                 Spacer()
-                Button { meter.send("party", "Hooray!") } label: {
-                    Image(systemName: "party.popper")
-                }.help("Launch fireworks on the display").disabled(state?.board == nil || meter.busy)
+                if state?.macOnly != true {
+                    Button { meter.send("party", "Hooray!") } label: {
+                        Image(systemName: "party.popper")
+                    }.help("Launch fireworks on the display").disabled(state?.board == nil || meter.busy)
+                }
                 Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
                     .help("Quit the menu app. The USB helper stays on.").keyboardShortcut("q")
             }.buttonStyle(.plain).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.vertical, 13)
@@ -170,7 +172,7 @@ struct Dashboard: View {
             }
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
-                    Circle().fill(state?.board == nil ? Color.gray : .mint).frame(width: 7, height: 7)
+                    Circle().fill(state?.needsDisplay ?? true ? Color.gray : .mint).frame(width: 7, height: 7)
                     Text(state?.device ?? "Helper offline").font(.system(size: 11, weight: .semibold, design: .rounded))
                 }.foregroundStyle(.white.opacity(0.85))
                 Text(activity).font(.system(size: 21, weight: .bold, design: .rounded))
@@ -363,15 +365,20 @@ struct PreferencesView: View {
                     Text("Both").tag("both")
                 }.labelsHidden()
             }
-            HStack {
-                Text("Display")
-                Spacer()
-                Picker("Display", selection: choice("look", state.preferences.look)) {
-                    Text("Rocket").tag("rocket")
-                    Text("Plain").tag("plain")
-                }.labelsHidden()
+            if state.macOnly != true {
+                HStack {
+                    Text("Display")
+                    Spacer()
+                    Picker("Display", selection: choice("look", state.preferences.look)) {
+                        Text("Rocket").tag("rocket")
+                        Text("Plain").tag("plain")
+                    }.labelsHidden()
+                }
+                Toggle("Brighter light inside case", isOn: flag("case", state.preferences.case))
+            } else {
+                Label("To pair a display later, reopen Pipnik Setup and choose Mac + display.", systemImage: "display")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Toggle("Brighter light inside case", isOn: flag("case", state.preferences.case))
             Toggle("Purrs and alerts on Mac", isOn: flag("sounds", state.preferences.sounds))
             Divider()
             Toggle("Open menu app at login", isOn: Binding(get: { login }, set: { value in

@@ -75,7 +75,7 @@ def build():
     RES.mkdir(parents=True)
     binary = APP / "Contents/MacOS/PipnikSetup"
     binary.parent.mkdir()
-    run("swiftc", "-O", "-parse-as-library", "-target", "arm64-apple-macos13.0", HERE / "Setup.swift", "-o", binary)
+    run("swiftc", "-O", "-parse-as-library", "-target", "arm64-apple-macos13.0", HERE / "Setup.swift", HERE / "Pip.swift", "-o", binary)
     version = runpy.run_path(str(ROOT / "host/version.py"))["VERSION"]
     info = dict(CFBundleIdentifier="local.pipnik.setup", CFBundleName="Pipnik Setup",
                 CFBundleExecutable=binary.name, CFBundlePackageType="APPL", CFBundleIconFile="Pipnik",

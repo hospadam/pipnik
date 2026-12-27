@@ -78,11 +78,13 @@ def copy_program():
     os.replace(COMMAND + ".new", COMMAND)  # if that is a link to something else, only the link is gone
 
 
-def service():
+def service(mac_only=False):
     """The launch agent that keeps the feeder running."""
     folders = [os.path.dirname(shutil.which(name)) for name in ("claude", "codex", "node") if shutil.which(name)]
     folders += [os.path.dirname(COMMAND), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     environment = {name: os.environ[name] for name in programs.VARIABLES if os.environ.get(name)}
+    if mac_only:
+        environment["PIPNIK_MAC_ONLY"] = "1"
     environment["PATH"] = os.pathsep.join(dict.fromkeys(folders))
     return {
         "Label": LABEL,
@@ -118,13 +120,13 @@ def stop():
         time.sleep(0.1)
 
 
-def start():
+def start(mac_only=False):
     """(Re)starts the feeder. Returns what went wrong, if anything did."""
     for folder in (PLIST, LOG):
         os.makedirs(os.path.dirname(folder), exist_ok=True)
     stop()
     with open(PLIST, "wb") as f:
-        plistlib.dump(service(), f)
+        plistlib.dump(service(mac_only), f)
     for wait in (0, 0.5, 1):
         time.sleep(wait)
         worked, said = launchctl("bootstrap", DOMAIN, PLIST)
@@ -307,11 +309,11 @@ def leave_status_line(path):
     return was_there
 
 
-def install(sure):
+def install(sure, mac_only=False):
     """Starts the copied program and hooks it up. `sure` asks before anything is changed that is
     not Pipnik's own. Returns whether it runs."""
     former = former_settings()  # before start() forgets about them
-    problem = start()
+    problem = start(mac_only=mac_only)
     if problem:
         print("  It could not be started: %s" % problem)
     else:

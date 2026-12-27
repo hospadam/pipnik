@@ -228,6 +228,7 @@ class Menu:
     """Share a small local snapshot without project names, prompts, paths or USB identifiers."""
 
     def __init__(self):
+        self.mac_only = os.environ.get("PIPNIK_MAC_ONLY") == "1"
         self.previous = None
         self.updated = 0
         self.failed = False
@@ -238,7 +239,7 @@ class Menu:
             providers.append(dict(name=p["n"], fetched=p["ts"], status=p.get("st", "").replace("\n", " "),
                                   active=p["a"], windows=[
                                       dict(label=w["l"], used=w["u"], reset=w["r"]) for w in p["w"]]))
-        data = dict(board=board, providers=providers, waiting="q" in msg, app=app if "q" in msg else "",
+        data = dict(board=board, macOnly=self.mac_only, providers=providers, waiting="q" in msg, app=app if "q" in msg else "",
                     runs=msg["y"]["f"], minutes=msg["y"]["w"], streak=msg["y"]["s"],
                     level=msg.get("b", {}).get("l"), progress=msg.get("b", {}).get("x"),
                     hat=msg.get("b", {}).get("h"),
@@ -263,7 +264,7 @@ class Menu:
 def run_forever(explicit_port=None):
     feeder = Feeder()
     feeder.agents.start()
-    finder = Finder(explicit_port)
+    finder = None if feeder.menu.mac_only else Finder(explicit_port)
     lender = Lender()
     port = None
     last_send = 0.0
@@ -281,7 +282,7 @@ def run_forever(explicit_port=None):
                 port = None
             lender.hand_over()
             last_connect_try = 0.0  # take it back without delay
-        elif port is None and now - last_connect_try >= 3:
+        elif finder is not None and port is None and now - last_connect_try >= 3:
             last_connect_try = now
             port = finder.connect(quiet=waiting_logged)
             if port:
