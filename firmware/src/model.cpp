@@ -14,8 +14,10 @@ Screen screenFor(const Model& m) {
   if (m.page == Page::Badges) return Screen::Badges;
   if (m.page == Page::Tower) return Screen::Tower;
   if (m.page == Page::Oracle) return Screen::Oracle;
-  if (!m.linkUp && m.ms - m.quietSince >= SLEEP_AFTER_MS) return Screen::Asleep;
-  if (!m.everSynced) return Screen::Boot;
+  if (!m.linkUp) {
+    if (!m.awakeUntil && m.ms - m.quietSince >= SLEEP_AFTER_MS) return Screen::Asleep;
+    return Screen::Boot;
+  }
   if (m.linkUp && (totalRunning(m) > 0 || m.doneUntil || (m.ship && flying(m)))) return Screen::Work;
   return m.ship ? Screen::Parked : Screen::Usage;
 }
@@ -40,7 +42,7 @@ const char* screenName(Screen s) {
 }
 
 Page pageAfterTap(const Model& m) {
-  if (!m.everSynced) return Page::Home;  // there is nothing to show yet
+  if (!m.linkUp) return m.page == Page::Tower ? Page::Home : Page::Tower;
   switch (screenFor(m)) {
     case Screen::Usage: return Page::Today;
     case Screen::Today: return m.buddy.shown ? Page::Badges : Page::Home;
@@ -54,7 +56,7 @@ Page pageAfterTap(const Model& m) {
 uint32_t pageLasts(Page page) { return page == Page::Badges ? BADGES * BADGE_TURN_MS : PAGE_MS; }
 
 Light lightFor(const Model& m) {
-  if (m.awakeUntil) return Light::Full;
+  if (m.awakeUntil || (!m.linkUp && m.page == Page::Tower)) return Light::Full;
   if (!m.linkUp) {
     const uint32_t quiet = m.ms - m.quietSince;
     return quiet >= DARK_AFTER_MS ? Light::Off : quiet >= SLEEP_AFTER_MS ? Light::Dim : Light::Full;

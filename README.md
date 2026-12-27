@@ -43,6 +43,18 @@ It takes a $12 board, a USB cable and one command. No soldering, no Wi-Fi, no ac
 
 ## Set it up
 
+### If your display already runs Pipnik
+
+On an Apple silicon Mac running macOS 13 or later, open the local **Pipnik Setup.dmg** and
+double-click **Pipnik Setup**. Connect one display with a USB data cable and click **Install & Connect**.
+The helper starts at login. Run setup once on each Mac you want to use. No Terminal or separate
+Python installation is needed. [Build the local installer](mac/README.md).
+
+On USB power alone, Pip shows **Offline** and offers a game of Tower. Live usage and activity
+return automatically when the Mac helper connects.
+
+### If your display needs firmware
+
 Plug in the board, and then:
 
 ```bash

@@ -958,35 +958,38 @@ static void drawLevelUp(Gfx& g, int W, int H, const Model& m) {
   text(g, line, tx, y + 26, SMALL, C_BUDDY, textdatum_t::baseline_center);
 }
 
-static void drawAsleep(Gfx& g, int W, int H, const Model& m) {
-  const int cx = W / 2;
-  const int floorY = H / 2 + 14;
+// A wall charger supplies power but no clock. Keep time only after a real sync.
+static void drawOffline(Gfx& g, int W, int H, const Model& m, bool asleep) {
+  const bool wide = W > H;
+  const int cx = wide ? W * 2 / 3 : W / 2;
+  const int pipX = wide ? W / 5 : cx;
+  const int size = LARGE_PANEL ? (wide ? 113 : 133) : (wide ? 65 : 83);
+  const int floor = wide ? H / 2 + size / 2 : H / 2 - 18;
+  const int y = wide ? H / 2 - (LARGE_PANEL ? 47 : 29) : H / 2 + (LARGE_PANEL ? 39 : 15);
+  const int pitch = LARGE_PANEL ? 31 : 22;
+  const auto center = textdatum_t::baseline_center;
   if (hasBuddy(m)) {
-    if (m.buddy.hat == (uint8_t)Hat::Santa) drawSnow(g, W, H, m.ms);
-    drawBuddy(g, cx, floorY, 72, lookFor(m, Mood::Asleep));
-    // Three z's drift up, each from where the one before it has got to.
-    for (int i = 0; i < 3; i++) {
-      const float up = ((m.ms + i * 1400) % 4200) / 4200.0f;
-      const int x = cx + 34 + (int)(up * 16 + sinf(up * 9) * 3);
-      text(g, "z", x, floorY - 44 - (int)(up * 34), up < 0.4f ? TINY : SMALL,
-           mix(C_BUDDY, C_BG, up), textdatum_t::middle_center);
-    }
+    if (asleep && m.buddy.hat == (uint8_t)Hat::Santa) drawSnow(g, W, H, m.ms);
+    drawBuddy(g, pipX, floor, size, lookFor(m, asleep ? Mood::Asleep : Mood::Calm));
+  } else {
+    text(g, "PIPNIK", pipX, floor - size / 2, BOLD12, C_BUDDY, center);
   }
   if (m.everSynced) {
     char clock[8];
     fmtClock(m, clock, sizeof(clock), nullptr, 0);
-    text(g, clock, cx, floorY + 44, BOLD18, C_SUB, textdatum_t::baseline_center);
+    text(g, clock, pipX, wide ? H - 15 : (LARGE_PANEL ? 37 : 24), BOLD, C_SUB, center);
   }
-}
-
-static void drawBoot(Gfx& g, int W, int H, const Model& m) {
-  int y = H / 2 - 16;
-  if (hasBuddy(m)) {
-    drawBuddy(g, W / 2, H / 2 + 14, 72, lookFor(m, Mood::Calm));
-    y = H / 2 + 36;
+  text(g, "Offline", cx, y, LARGE_PANEL ? BOLD18 : BOLD12, C_TEXT, center);
+  text(g, "Connect to a Mac", cx, y + pitch + 4, SMALL, 0xC3CFEA, center);
+  text(g, "running Pipnik", cx, y + 2 * pitch + 4, SMALL, 0xC3CFEA, center);
+  const int hint = wide ? H - (LARGE_PANEL ? 53 : 18) : H - (LARGE_PANEL ? 48 : 26);
+  const char* action = LARGE_PANEL ? (asleep ? "Tap to wake" : "Tap for Tower")
+                                  : (asleep ? "Press to wake" : "Press for Tower");
+  text(g, action, cx, hint, LARGE_PANEL ? BOLD : TINY, 0x80E9CD, center);
+  for (int i = -1; i <= 1; ++i) {
+    const bool lit = (m.ms / 420) % 3 == (uint32_t)(i + 1);
+    g.fillCircle(cx + 12 * i, hint - (LARGE_PANEL ? 32 : 22), 2, rgb(lit ? 0x80E9CD : 0x435173));
   }
-  text(g, "PIPNIK", W / 2, y, BOLD, C_TEXT, textdatum_t::middle_center);
-  text(g, "waiting for Mac", W / 2, y + 26, SMALL, C_SUB, textdatum_t::middle_center);
 }
 
 // ---------------------------------------------------------------------------
@@ -1094,8 +1097,8 @@ void uiDraw(const Model& m) {
     g.fillScreen(rgb(C_BG));
   }
   switch (page) {
-    case Screen::Boot: drawBoot(g, W, H, m); break;
-    case Screen::Asleep: drawAsleep(g, W, H, m); break;
+    case Screen::Boot: drawOffline(g, W, H, m, false); break;
+    case Screen::Asleep: drawOffline(g, W, H, m, true); break;
     case Screen::Ask: drawAsk(g, W, H, m); break;
     case Screen::LevelUp: drawLevelUp(g, W, H, m); break;
     case Screen::Work: m.ship ? drawFlight(g, W, H, m) : drawWork(g, W, H, m); break;

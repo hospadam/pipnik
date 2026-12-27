@@ -42,6 +42,10 @@ def tilde(path):
 def python():
     """The Python to run with from now on, by a name that still works after an update of it."""
 
+    bundled = os.path.join(SHARE, "runtime", "bin", "python3")
+    if os.access(bundled, os.X_OK):
+        return bundled
+
     def will_do(path):
         # Without Apple's developer tools, this is no Python but an offer to install them.
         if path == "/usr/bin/python3" and subprocess.run(["xcode-select", "-p"], capture_output=True).returncode:

@@ -49,7 +49,12 @@ then has no exhaust, only the warnings.
 | White check beside a name | An agent has finished and is ready for your next prompt |
 | "LOW FUEL" | A limit is at 90 % or more |
 | "3h ago" next to a name or under a tank | Those numbers were last refreshed that long ago |
-| "NO SIGNAL", or grey with "no link" | Nothing comes from the Mac: it is asleep, or Pipnik is not running there |
+| "Offline" | The display has power and is waiting for the Pipnik helper on a Mac |
+
+Pip appears at startup and returns after 45 seconds without an update. Connect to a Mac running
+Pipnik with a USB data cable. Live pages resume automatically. While offline, tap the Hosyond
+screen or press the Waveshare button to play Tower. The clock appears after the first time sync
+and keeps running while the display has power.
 
 The screen dims when nobody has touched the Mac for 15 minutes and nothing is going on, and after two hours
 even if something is. It goes to sleep with the Mac: dim after two minutes without a link, and dark after

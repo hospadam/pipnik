@@ -142,7 +142,7 @@ class Screens(Case):
         m.wait(44_000)
         self.assertEqual(m.screen, "work")
         m.wait(2_000)
-        self.assertEqual(m.screen, self.HOME)  # greyed out, with "no link"
+        self.assertEqual(m.screen, "boot")  # no stale usage while offline
         m.wait(2 * MINUTE)
         self.assertEqual(m.screen, "asleep")
         m.send(BUSY)
@@ -153,7 +153,22 @@ class Screens(Case):
         m.wait(3 * MINUTE)
         self.assertEqual(m.screen, "asleep")
         m.button(100)
-        self.assertEqual(m.screen, "asleep")
+        self.assertEqual(m.screen, "boot")
+        m.button(100)
+        self.assertEqual(m.screen, "tower")
+        m.send(BUSY)
+        self.assertEqual(m.screen, "work")
+
+    def test_offline_game_before_first_sync(self):
+        m = self.meter()
+        m.button(100)
+        self.assertEqual(m.screen, "tower")
+        m.button(100, 100)
+        self.assertEqual(m.screen, "tower")
+        m.button(900)
+        self.assertEqual(m.screen, "boot")
+        m.send(USAGE)
+        self.assertEqual(m.screen, self.HOME)
 
 
 class Pressing(Case):
@@ -734,7 +749,7 @@ class Lights(Case):
         self.assertEqual(m.light, 0)
         m.button(100)
         m.wait(1_000)
-        self.assertEqual((m.light, m.screen), (255, "usage"))
+        self.assertEqual((m.light, m.screen), (255, "boot"))
         m.wait(15_000)
         self.assertEqual((m.light, m.screen), (0, "asleep"))
         m.send(USAGE)
